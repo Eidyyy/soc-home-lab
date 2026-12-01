@@ -1,0 +1,28 @@
+<!--
+  CyberLab - Regra de varredura de portas (T1046) para o pfirewall.log
+
+  Usa o decoder NATIVO do Wazuh (windows-firewall, filho de windows-date-format) e a regra
+  nativa 4101 ("Firewall drop event", nível 5). Não há decoder customizado: no wazuh-logtest
+  o decoder nativo foi o que casou primeiro.
+
+  Instalar no manager (SIEM01) em: /var/ossec/etc/rules/windows-firewall_rules.xml
+-->
+<group name="windows,windows_firewall,">
+
+  <!-- Detecção heurística de varredura de portas (T1046): o mesmo IP de origem tem pacotes
+       descartados em 3 ou mais portas DIFERENTES do mesmo destino dentro de 2 minutos.
+       O limiar é baixo de propósito: nos testes do lab, um nmap -p- gerou só 4 portas
+       distintas (8 linhas de DROP) no DC01 e 18 linhas de DROP no WIN11-CLI01 (o log do firewall registra pouco do scan). -->
+  <rule id="100510" level="10" frequency="3" timeframe="120">
+    <if_matched_sid>4101</if_matched_sid>
+    <same_srcip />
+    <same_dstip />
+    <different_dstport />
+    <description>Possível varredura de portas (heurística): $(srcip) teve pacotes descartados em 3 ou mais portas diferentes de $(dstip) em 2 minutos.</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>recon,port_scan,</group>
+  </rule>
+
+</group>

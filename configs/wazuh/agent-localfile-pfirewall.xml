@@ -1,0 +1,6 @@
+<!-- Colar dentro de <ossec_config> no ossec.conf do agente (DC01 e WIN11-CLI01), antes de </ossec_config>.
+     Arquivo do agente: C:\Program Files (x86)\ossec-agent\ossec.conf -->
+<localfile>
+  <location>C:\Windows\System32\LogFiles\Firewall\pfirewall.log</location>
+  <log_format>syslog</log_format>
+</localfile>
