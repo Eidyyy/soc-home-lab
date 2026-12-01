@@ -1,0 +1,39 @@
+# Arquivos de VM e imagens (pesados e desnecessários no repositório)
+*.vmdk
+*.vmx
+*.vmxf
+*.vmsd
+*.vmem
+*.vmss
+*.nvram
+*.lck/
+*.iso
+*.ova
+*.ovf
+*.zip
+
+# Segredos e credenciais
+.env
+*.pem
+*.key
+*.pfx
+wazuh-passwords.txt
+wazuh-install-files.tar
+*password*
+*senha*
+
+# Evidências brutas (publicar só o que foi sanitizado)
+evidence/raw/
+Scan T1046/
+
+# Notas internas, contexto de trabalho e rascunhos pessoais
+PUBLICACAO.md
+AGENTS.md
+.ai-memory.toml
+CyberLab_Resumo_do_Projeto.md
+docs/estado-do-lab.md
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
