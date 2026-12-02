@@ -1,0 +1,10 @@
+# Nmap 7.99 scan initiated Tue Dec  1 14:55:47 2026 as: /usr/lib/nmap/nmap -sS -Pn -p- -oA rodada3 10.10.10.20
+Nmap scan report for 10.10.10.20
+Host is up (0.0012s latency).
+Not shown: 65533 closed tcp ports (reset)
+PORT   STATE SERVICE
+22/tcp open  ssh
+80/tcp open  http
+MAC Address: 00:0C:29:17:9B:35 (VMware)
+
+# Nmap done at Tue Dec  1 14:55:59 2026 -- 1 IP address (1 host up) scanned in 11.73 seconds

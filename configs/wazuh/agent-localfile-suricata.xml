@@ -1,0 +1,7 @@
+<!-- Colar dentro de <ossec_config> no ossec.conf do agente Linux (WEB01),
+     imediatamente antes do fechamento final </ossec_config>.
+     Arquivo do agente: /var/ossec/etc/ossec.conf -->
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/suricata/eve.json</location>
+</localfile>

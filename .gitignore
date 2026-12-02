@@ -25,6 +25,7 @@ wazuh-install-files.tar
 # Evidências brutas (publicar só o que foi sanitizado)
 evidence/raw/
 Scan T1046/
+Evidencias desorganizadas/
 
 # Notas internas, contexto de trabalho e rascunhos pessoais
 PUBLICACAO.md

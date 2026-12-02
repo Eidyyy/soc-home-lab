@@ -15,14 +15,17 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
 - **Sintoma:** ao mover os arquivos de uma VM para pasta própria e ligá-la novamente, o VMware pergunta se ela foi movida ou copiada.
 - **Solução:** escolher sempre **"I moved it"** para preservar o endereço MAC da interface de rede e não quebrar reservas/leases DHCP nem a associação de rede.
 
-### `netplan` e espaço em disco no `SIEM01` (Ubuntu Server 24.04)
+### `netplan` e espaço em disco no `SIEM01` e `WEB01` (Ubuntu Server `26.04.1 LTS`)
 - **Sintomas:**
   1. Arquivo de rede aberto no caminho errado (sem a barra inicial `/etc/netplan/...`).
   2. Erro de parse YAML por falta de espaço em `version: 2`.
   3. Aviso de permissão excessiva ao aplicar `netplan apply`.
-  4. Volume raiz LVM usando apenas 24 GB dos 48 GB do disco virtual.
+  4. Volume raiz LVM usando apenas metade do disco virtual (`24 GB` de `48 GB` no `SIEM01`; `9,8 GB` de `20 GB` na `WEB01`).
+  5. Configurar gateway `10.10.10.1` na interface `VMnet2` (`ens33`) competiria com o gateway da placa temporária NAT (`ens34`) durante a instalação.
+  6. Desconectar a placa NAT (`ens34`) sem marcá-la como opcional no Netplan faz o `systemd-networkd-wait-online` aguardar timeout no boot.
 - **Soluções:**
-  - Corrigir a indentação/espaçamento YAML e restringir permissão com `sudo chmod 600 /etc/netplan/*.yaml`.
+  - Manter a `ens33` (`VMnet2`) **sem gateway** e marcar `ens34` (NAT temporária) com `optional: true` no Netplan.
+  - Restringir permissão com `sudo chmod 600 /etc/netplan/*.yaml`.
   - Expandir o volume lógico LVM e o sistema de arquivos online com:
     ```bash
     sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
@@ -38,12 +41,12 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
 
 ### Relógio do `DC01` ~5 horas adiantado
 - **Sintoma:** eventos do Sysmon anteriores a `2026-11-24` apresentavam `utcTime` ~5 horas à frente do horário real (enquanto o `timestamp` gerado pelo Wazuh no `SIEM01` estava correto).
-- **Solução:** horário e fuso (`UTC-3`) padronizados em todas as VMs em `2026-11-24`.
+- **Solução:** horário e fuso (`America/Sao_Paulo`, `UTC-3`) padronizados em todas as VMs em `2026-11-24` (e replicados na `WEB01` via `timedatectl set-timezone America/Sao_Paulo`).
 - **Lição:** sempre conferir relógio e fuso de **todas** as VMs antes de executar um cenário de ataque e correlacionar eventos.
 
 ---
 
-## 3. Telemetria do Windows Firewall e Wazuh (Cenário T1046)
+## 3. Telemetria do Windows Firewall e Wazuh (Cenário T1046 — Rodada 2)
 
 ### GPO de log do firewall parecia não estar aplicada no `netsh`
 - **Sintoma:** mesmo após aplicar a `GPO-SOC-Firewall-Log`, o comando `netsh advfirewall show allprofiles logging` continuava exibindo `Disable` e tamanho `4096` KB.
@@ -80,6 +83,29 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
   ```
 
 ### Busca de alertas de dias anteriores no `SIEM01`
-- **Sintoma:** `alerts.json` não continha alertas de dias anteriores, e `zgrep` falhou ao tentar ler arquivos históricos.
-- **Causa:** `/var/ossec/logs/alerts/alerts.json` guarda apenas o dia corrente; os dias anteriores ficam em `/var/ossec/logs/alerts/AAAA/Mês/ossec-alerts-DD.json` (no ambiente, sem extensão `.gz`).
-- **Solução:** consultar diretamente com `grep` no arquivo `.json` do dia correspondente (ex.: `grep -c '"id":"100510"' /var/ossec/logs/alerts/2026/Nov/ossec-alerts-30.json`).
+- **Sintoma:** `alerts.json` não continha alertas de dias anteriores.
+- **Causa:** `/var/ossec/logs/alerts/alerts.json` guarda apenas o dia corrente; os dias anteriores ficam rotacionados em `/var/ossec/logs/alerts/AAAA/Mês/ossec-alerts-DD.json` (ou `.json.gz`).
+- **Solução:** consultar com `grep` ou `zgrep` no arquivo do dia correspondente (ex.: `sudo zgrep -c "ET SCAN Suspicious inbound to mySQL" /var/ossec/logs/alerts/2026/Dec/ossec-alerts-01.json*`).
+
+---
+
+## 4. Sensor de rede Suricata e agente Linux (`WEB01` — Rodada 3)
+
+### `EXTERNAL_NET: "!$HOME_NET"` impediria detecção de ataques internos (*assumed breach*)
+- **Sintoma / Risco identificado:** no `/etc/suricata/suricata.yaml` padrão, `EXTERNAL_NET` vem definido como `"!$HOME_NET"`. Como o `KALI01` (`10.10.10.66`) está dentro de `HOME_NET` (`10.10.10.0/24`), regras `ET SCAN` escritas como `$EXTERNAL_NET any -> $HOME_NET any` não disparariam para varreduras internas.
+- **Solução:** configurar `HOME_NET: "[10.10.10.0/24]"` e **`EXTERNAL_NET: "any"`** (além de ajustar `af-packet` de `eth0` para `ens33`), validando com `suricata -T`.
+
+### `WARNING: (1958): Log file '/var/log/suricata/eve.json' is duplicated.` no agente Wazuh
+- **Sintoma:** após inserir o bloco `<localfile>` do `eve.json` via `sed` em `/var/ossec/etc/ossec.conf`, o `ossec.log` exibiu aviso de arquivo de log duplicado.
+- **Causa:** o `ossec.conf` do agente Linux contém mais de uma ocorrência de `</ossec_config>`, e o `sed` sem restrição de linha inseriu o bloco em todas elas.
+- **Solução:** restaurar o backup e aplicar o `sed` apenas na última linha (`$s`), confirmando ocorrência única com `grep -n "eve.json" /var/ossec/etc/ossec.conf`.
+
+### `Agent event queue is full` (regras `202` nível 7 e `203` nível 9) após `nmap -p-`
+- **Sintoma:** ~60 segundos após o término do `nmap -sS -Pn -p-` contra a `WEB01` (`14:56:55`–`14:57:18`), o Wazuh disparou sequencialmente alertas `202` (*Agent event queue is 90% full*) e `203` (*Agent event queue is full. Events may be lost.*).
+- **Diagnóstico com evidência:** a contagem de `event_type` no `/var/log/suricata/eve.json` (`jq -r '.event_type' ... | sort | uniq -c | sort -rn`) revelou **`66.323` eventos `flow`** e **`873` eventos `stats`** contra apenas **`19` eventos `alert`**. Quando os ~65.535 fluxos TCP do Nmap atingiram timeout (~60 s), o Suricata despejou todas as linhas `flow` de uma vez no `eve.json`, estourando o `<client_buffer>` padrão do agente Wazuh (`5.000` eventos / `500` EPS).
+- **Solução:** comentar `- flow` e o bloco `- stats:` dentro de `eve-log` no `/etc/suricata/suricata.yaml` *(o Suricata mantém o rastreamento de fluxos na memória e grava estatísticas em `/var/log/suricata/stats.log` separado)*, validar com `suricata -T` e reiniciar o serviço.
+- **Validação:** na Rodada 3b, o mesmo `nmap -sS -Pn -p-` gerou a detecção completa (`100519` e `100520`) com **`0` alertas `202` e `0` alertas `203`** após a janela de 90 s.
+
+### Correlação de campos JSON dinâmicos no Wazuh (`src_ip` vs `srcip`)
+- **Causa:** eventos do Suricata `eve.json` são decodificados pelo decoder `json`, produzindo campos dinâmicos `src_ip`, `dest_ip` e `dest_port` (diferentes dos campos estáticos `srcip`/`dstip`/`dstport` do decoder `windows-firewall`).
+- **Solução:** utilizar `<same_field>src_ip</same_field>`, `<same_field>dest_ip</same_field>` e `<different_field>dest_port</different_field>` na regra heurística `100520`, validando antes com 3 eventos reais no `/var/ossec/bin/wazuh-logtest`.

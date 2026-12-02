@@ -9,7 +9,7 @@ Com a infraestrutura Active Directory pronta, a Fase 2 concentrou a telemetria d
 | Item | Configuração |
 |---|---|
 | Hostname / IP | `SIEM01` / `10.10.10.30` (`ens33` na `VMnet2`) + `ens36` NAT temporária para instalação |
-| Sistema operacional | Ubuntu Server 24.04 LTS |
+| Sistema operacional | Ubuntu Server 26.04.1 LTS |
 | Memória / Disco | 6 GB RAM / volume LVM expandido de 24 GB para **48 GB** (`lvextend -r -l +100%FREE`) |
 | Stack SIEM | Wazuh `4.14.10` all-in-one (Manager, Indexer e Dashboard) |
 | Acesso ao dashboard | `https://10.10.10.30` a partir do adaptador host-only (`10.10.10.1`) |
