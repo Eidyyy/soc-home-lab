@@ -86,7 +86,7 @@ Cada cenário concluído segue o [modelo de relatório de incidente](scenarios/_
 │   ├── _template-relatorio-incidente.md
 │   ├── 01-t1046-network-service-discovery.md
 │   └── 02-t1110-brute-force.md
-└── evidence/                          # Prints sanitizados e saídas de evidência
+└── evidence/                          # Prints sanitizados por fase (fase1/, fase2/, fase3/) e saídas (t1046/, t1110/)
 ```
 
 ## Principais aprendizados até aqui

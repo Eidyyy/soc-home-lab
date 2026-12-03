@@ -216,56 +216,56 @@ Confirmado no documento JSON (`_index: wazuh-alerts-4.x-2026.12.02`, `_id: UQz_N
 
 ### Rodada 1 — Execução do scan e comprovação da lacuna de visibilidade (`2026-11-24`)
 
-![Saída do nmap na Rodada 1 no KALI01](../evidence/fase3-kali01-t1046-rodada1-nmap.png)
+![Saída do nmap na Rodada 1 no KALI01](../evidence/fase3/fase3-kali01-t1046-rodada1-nmap.png)
 *Evidência 1: saída de `rodada1.nmap` no `KALI01` confirmando 21 portas abertas no `DC01` (`10.10.10.10`) e 2 portas abertas no `WIN11-CLI01` (`10.10.10.100`) em `122,68 s`.*
 
-![Sysmon Event ID 3 vazio no WIN11-CLI01](../evidence/fase3-win11-t1046-rodada1-sysmon-vazio.png)
+![Sysmon Event ID 3 vazio no WIN11-CLI01](../evidence/fase3/fase3-win11-t1046-rodada1-sysmon-vazio.png)
 *Evidência 2: PowerShell no `WIN11-CLI01` consultando `Microsoft-Windows-Sysmon/Operational` (Event ID 3) para `10.10.10.66` na janela do scan — nenhum evento encontrado.*
 
-![Sysmon Event ID 3 vazio no DC01](../evidence/fase3-dc01-t1046-rodada1-sysmon-vazio.png)
+![Sysmon Event ID 3 vazio no DC01](../evidence/fase3/fase3-dc01-t1046-rodada1-sysmon-vazio.png)
 *Evidência 3: mesma consulta no `DC01` — nenhum evento Sysmon Event ID 3 correspondente ao scan.*
 
-![Wazuh sem eventos na Rodada 1](../evidence/fase3-siem01-t1046-rodada1-wazuh-vazio.png)
+![Wazuh sem eventos na Rodada 1](../evidence/fase3/fase3-siem01-t1046-rodada1-wazuh-vazio.png)
 *Evidência 4: Wazuh Dashboard (`Threat Hunting → Events`) buscando `10.10.10.66` no intervalo `11:04:14`–`11:07:00` — zero resultados, comprovando a lacuna de visibilidade antes da coleta do firewall.*
 
 ### Rodada 2 e 2b — Habilitação da GPO e detecção no Wazuh com regra `100510` (`2026-11-24` a `2026-11-30`)
 
-![Configurações da GPO-SOC-Firewall-Log](../evidence/fase3-dc01-t1046-gpo-firewall-log-settings.png)
+![Configurações da GPO-SOC-Firewall-Log](../evidence/fase3/fase3-dc01-t1046-gpo-firewall-log-settings.png)
 *Evidência 5: configurações da `GPO-SOC-Firewall-Log` no Group Policy Management (`Log dropped packets: Yes`, `Log successful connections: Yes`, caminho `pfirewall.log`, tamanho máximo `32767` KB).*
 
-![Alertas 100510 no Wazuh Dashboard](../evidence/fase3-siem01-t1046-rodada2-alertas-100510.png)
+![Alertas 100510 no Wazuh Dashboard](../evidence/fase3/fase3-siem01-t1046-rodada2-alertas-100510.png)
 *Evidência 6: alertas da regra `100510` (nível 10) no Wazuh Dashboard durante a Rodada 2b — disparo no `DC01` (`09:28:28.321`) e disparo duplicado no `WIN11-CLI01` (`09:28:26.565`, mantido como caso de tuning).*
 
-![JSON do alerta 100510 — Parte 1](../evidence/fase3-siem01-t1046-rodada2-alerta-json-parte1.png)
+![JSON do alerta 100510 — Parte 1](../evidence/fase3/fase3-siem01-t1046-rodada2-alerta-json-parte1.png)
 *Evidência 7: documento JSON do alerta `100510` no `DC01` (parte 1) mostrando `agent`, `previous_output` com os `DROP` anteriores na porta `49667`, campos extraídos em `data` e `rule.firedtimes: 7`.*
 
-![JSON do alerta 100510 — Parte 2](../evidence/fase3-siem01-t1046-rodada2-alerta-json-parte2.png)
+![JSON do alerta 100510 — Parte 2](../evidence/fase3/fase3-siem01-t1046-rodada2-alerta-json-parte2.png)
 *Evidência 8: documento JSON do alerta `100510` no `DC01` (parte 2) confirmando o mapeamento MITRE `T1046` (`Network Service Discovery` / `Discovery`), o decoder nativo `windows-firewall` e a diferença de ~16 s entre `full_log` (`09:28:12`) e `timestamp` (`09:28:28.321`).*
 
 ### Rodada 3 e 3b — Sensor de rede Suricata na `WEB01`, tuning do `eve.json` e regra `100520` (`2026-12-01` a `2026-12-02`)
 
-![Agentes ativos no Wazuh incluindo WEB01](../evidence/fase3-siem01-agente-web01-ativo.png)
+![Agentes ativos no Wazuh incluindo WEB01](../evidence/fase3/fase3-siem01-agente-web01-ativo.png)
 *Evidência 9: tela `Endpoints` do Wazuh Dashboard confirmando os 3 agentes ativos na versão `v4.14.10`, incluindo o novo sensor `WEB01` (`003`, `10.10.10.20`, Ubuntu `26.04.1 LTS`).*
 
-![Saída do nmap na Rodada 3 no KALI01](../evidence/fase3-kali01-t1046-rodada3-nmap.png)
+![Saída do nmap na Rodada 3 no KALI01](../evidence/fase3/fase3-kali01-t1046-rodada3-nmap.png)
 *Evidência 10: execução da Rodada 3 no `KALI01` (`nmap -sS -Pn -p- -oA rodada3 10.10.10.20`), concluída em `11,73 s` com `22/tcp ssh` e `80/tcp http` abertas.*
 
-![Alertas 86601 do Suricata e início de fila cheia na Rodada 3](../evidence/fase3-siem01-t1046-rodada3-suricata-86601-e-fila.png)
+![Alertas 86601 do Suricata e início de fila cheia na Rodada 3](../evidence/fase3/fase3-siem01-t1046-rodada3-suricata-86601-e-fila.png)
 *Evidência 11: Wazuh Dashboard na Rodada 3 exibindo os 5 alertas `ET SCAN` chegando via regra nativa `86601` (nível 3) entre `14:55:53` e `14:55:59`, seguidos pelo aviso de fila em 90% (`202`, nível 7) às `14:56:55`.*
 
-![Sequência de alertas 203 Agent event queue is full](../evidence/fase3-siem01-t1046-rodada3-fila-cheia-203.png)
+![Sequência de alertas 203 Agent event queue is full](../evidence/fase3/fase3-siem01-t1046-rodada3-fila-cheia-203.png)
 *Evidência 12: sequência de alertas `203` (nível 9 — `Agent event queue is full. Events may be lost.`) gerados entre `14:56:55` e `14:57:18` devido à descarga de `66.323` eventos `flow` no `eve.json`.*
 
-![Alertas 100520 e 100519 na Rodada 3b pós-tuning](../evidence/fase3-siem01-t1046-rodada3b-alertas-100520.png)
+![Alertas 100520 e 100519 na Rodada 3b pós-tuning](../evidence/fase3/fase3-siem01-t1046-rodada3b-alertas-100520.png)
 *Evidência 13: Wazuh Dashboard na Rodada 3b confirmando o disparo da regra heurística `100520` (nível 10) e das regras `100519` (nível 5) para o scan contra a `WEB01`, sem nenhum alerta de fila cheia (`202`/`203`), além do caso de tuning `ET SCAN Potential SSH Scan` do host `10.10.10.1` às `10:42:38`.*
 
-![JSON do alerta 100520 — Parte 1](../evidence/fase3-siem01-t1046-rodada3b-alerta-json-parte1.png)
+![JSON do alerta 100520 — Parte 1](../evidence/fase3/fase3-siem01-t1046-rodada3b-alerta-json-parte1.png)
 *Evidência 14: documento JSON do alerta `100520` (parte 1) mostrando `agent` `003` (`WEB01`) e `previous_output` com as duas assinaturas `ET SCAN` anteriores (MySQL `3306` em `10:44:31.325` e MSSQL `1433` em `10:44:31.885`).*
 
-![JSON do alerta 100520 — Parte 2](../evidence/fase3-siem01-t1046-rodada3b-alerta-json-parte2.png)
+![JSON do alerta 100520 — Parte 2](../evidence/fase3/fase3-siem01-t1046-rodada3b-alerta-json-parte2.png)
 *Evidência 15: documento JSON do alerta `100520` (parte 2) detalhando o 3º evento que disparou a correlação (`ET SCAN Potential VNC Scan 5800-5820`, `sid: 2002910`, `dest_port: 5802`, `timestamp: 10:44:32.128298`).*
 
-![JSON do alerta 100520 — Parte 3](../evidence/fase3-siem01-t1046-rodada3b-alerta-json-parte3.png)
+![JSON do alerta 100520 — Parte 3](../evidence/fase3/fase3-siem01-t1046-rodada3b-alerta-json-parte3.png)
 *Evidência 16: documento JSON do alerta `100520` (parte 3) confirmando `rule.level: 10`, `rule.id: 100520`, `frequency: 3`, mapeamento MITRE `T1046` (`Network Service Discovery` / `Discovery`), `location: /var/log/suricata/eve.json` e `timestamp: 10:44:32.593-0300` (`465 ms` de latência).*
 
 ---

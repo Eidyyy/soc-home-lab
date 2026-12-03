@@ -70,7 +70,7 @@ O ambiente roda em um host com **32 GB de RAM** e SSD dedicado para as VMs (cada
 - **Snapshots sempre com a VM desligada:** evita gravar o arquivo `.vmem` (memória RAM em disco) e reduz o risco de corrupção de estado do AD e do Wazuh. Todas as VMs são desligadas por dentro do SO; snapshots são gerenciados exclusivamente pelo *Snapshot Manager*.
 - **Sincronização de relógio e fuso:** horário e fuso (`America/Sao_Paulo`, `UTC-3`) conferidos em todas as VMs antes de executar ataques e correlacionar logs.
 - **Higiene de segredos:** nenhuma senha, chave privada ou `wazuh-passwords.txt` é versionada ou incluída na documentação.
-- **Padrão de evidências:** capturas de tela sanitizadas seguem a convenção `evidence/faseN-host-descricao.png`.
+- **Padrão de evidências:** capturas de tela sanitizadas seguem a convenção `evidence/faseN/faseN-host-descricao.png`.
 
 ## Decisões e limitações conhecidas
 

@@ -179,28 +179,28 @@ Todos os casos benignos foram registrados para a **Fase 4 (tuning e redução de
 
 ## 8. Evidências
 
-![Política padrão de bloqueio de conta no DC01 com LockoutThreshold zerado](../evidence/fase3-dc01-t1110-politica-lockout.png)
+![Política padrão de bloqueio de conta no DC01 com LockoutThreshold zerado](../evidence/fase3/fase3-dc01-t1110-politica-lockout.png)
 *Evidência 1 (Pré-voo — `DC01`): `Get-ADDefaultDomainPasswordPolicy` confirmando `LockoutThreshold = 0` no domínio `soclab.local`.*
 
-![Alertas de autenticação SSH e regra 2502 nível 10 na WEB01](../evidence/fase3-siem01-t1110-rodada1-ssh-alertas.png)
+![Alertas de autenticação SSH e regra 2502 nível 10 na WEB01](../evidence/fase3/fase3-siem01-t1110-rodada1-ssh-alertas.png)
 *Evidência 2 (Rodada 1 — `SIEM01`): Dashboard do Wazuh exibindo falhas `5760`, `5503`, `5557` e correlação `2502` (nível 10) vindas do `journald` da `WEB01`.*
 
-![Eventos 4625 das Rodadas 2A e 2B no DC01 via PowerShell](../evidence/fase3-dc01-t1110-rodada2-4625-powershell.png)
+![Eventos 4625 das Rodadas 2A e 2B no DC01 via PowerShell](../evidence/fase3/fase3-dc01-t1110-rodada2-4625-powershell.png)
 *Evidência 3 (Rodadas 2A e 2B — `DC01`): `Get-WinEvent` filtrando Event ID `4625` (`LogonType 3`, origem `10.10.10.66`), distinguindo `0xC000006A` (conta existente) de `0xC0000064` (usuário vazio/inexistente).*
 
-![Rodada 2B no Dashboard com 1ª onda sem 60204 e alertas NTLM do Suricata](../evidence/fase3-siem01-t1110-rodada2-smb-ntlm-suricata.png)
+![Rodada 2B no Dashboard com 1ª onda sem 60204 e alertas NTLM do Suricata](../evidence/fase3/fase3-siem01-t1110-rodada2-smb-ntlm-suricata.png)
 *Evidência 4 (Rodada 2B — `SIEM01`): 1ª onda de spraying (`14:51:10`) gerando apenas `60122` sem `60204`, alertas `ET INFO NTLM` na `WEB01` e disparo da `60204` somente na 2ª onda (`14:52:01`).*
 
-![Rodada 2B e falso positivo nível 15 da regra 92213 no DC01](../evidence/fase3-siem01-t1110-rodada2-smb-e-fp-92213.png)
+![Rodada 2B e falso positivo nível 15 da regra 92213 no DC01](../evidence/fase3/fase3-siem01-t1110-rodada2-smb-e-fp-92213.png)
 *Evidência 5 (Rodada 2B — `SIEM01`): alerta `92213` (nível 15) no `DC01` às `14:53:57`, posteriormente comprovado como falso positivo legítimo do `powershell.exe` (`__PSScriptPolicyTest_*.ps1`).*
 
-![Correlação entre WIN11-CLI01 (60122/60204) e WEB01 Suricata (ET INFO RDP)](../evidence/fase3-siem01-t1110-rodada3-rdp-correlacao.png)
+![Correlação entre WIN11-CLI01 (60122/60204) e WEB01 Suricata (ET INFO RDP)](../evidence/fase3/fase3-siem01-t1110-rodada3-rdp-correlacao.png)
 *Evidência 6 (Rodada 3 — `SIEM01`): pareamento temporal (~450–536 ms) entre alertas `ET INFO RDP - Response To External Host` na `WEB01` e `60122`/`60204` (`4625`, `LogonType 3`) na `WIN11-CLI01`.*
 
-![Validação ao vivo da regra heurística 100531 no Wazuh Dashboard](../evidence/fase3-siem01-t1110-regra-100531-dashboard.png)
+![Validação ao vivo da regra heurística 100531 no Wazuh Dashboard](../evidence/fase3/fase3-siem01-t1110-regra-100531-dashboard.png)
 *Evidência 7 (Pós-deploy — `SIEM01` Dashboard): regra customizada de análise heurística **`100531` (nível 10)** disparando no `DC01` após apenas 3 falhas contra contas distintas.*
 
-![Validação em linha de comando da regra 100531 no alerts.json](../evidence/fase3-siem01-t1110-regra-100531-cli.png)
+![Validação em linha de comando da regra 100531 no alerts.json](../evidence/fase3/fase3-siem01-t1110-regra-100531-cli.png)
 *Evidência 8 (Pós-deploy — `SIEM01` CLI): consulta `jq` em `alerts.json` confirmando disparo da `100531` (`T1110,T1110.003`) em **30 ms** (`13:59:24.653` → `.683`) sobre `ana.silva`, `bruno.costa` e `carla.souza`.*
 
 ### Registros textuais de execução (`evidence/t1110/`)

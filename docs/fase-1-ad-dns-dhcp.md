@@ -16,7 +16,7 @@ Nesta fase foi montada a base corporativa do laboratório: o controlador de dom�
 
 A promoção a Domain Controller e a instalação das roles foram realizadas pela interface gráfica do **Server Manager** (em `2026-11-16`), validadas posteriormente via PowerShell e ferramentas administrativas.
 
-![Roles ativas no Server Manager do DC01](../evidence/fase1-dc01-server-manager-roles.png)
+![Roles ativas no Server Manager do DC01](../evidence/fase1/fase1-dc01-server-manager-roles.png)
 *Evidência: Server Manager do `DC01` exibindo as quatro roles instaladas e saudáveis (`AD DS`, `DHCP`, `DNS` e `File and Storage Services`).*
 
 ---
@@ -31,7 +31,7 @@ O serviço DHCP nativo do VMware na `VMnet2` foi desativado para que toda a atri
 
 Após a instalação do `WIN11-CLI01` (`2026-11-18`), a estação recebeu o endereço `10.10.10.100` via DHCP, ingressou no domínio `soclab.local` e passou a aparecer nos leases ativos do `DC01`.
 
-![Address Leases no console DHCP do DC01](../evidence/fase1-dc01-dhcp-lease-win11.png)
+![Address Leases no console DHCP do DC01](../evidence/fase1/fase1-dc01-dhcp-lease-win11.png)
 *Evidência: console DHCP do `dc01.soclab.local` mostrando o escopo `[10.10.10.0] LAB-LAN` com o lease ativo `10.10.10.100` atribuído a `WIN11-CLI01.soclab.local`.*
 
 ---
@@ -62,10 +62,10 @@ soclab.local
 - Os grupos seguem a convenção **AGDLP** (*Account → Global Group → Domain Local Group → Permission*), iniciando pelos grupos globais de departamento (`GG-RH`, `GG-TI`, `GG-FINANCEIRO`).
 - O computador `WIN11-CLI01` foi movido do container padrão `Computers` para `SOCLAB-Corp\Computadores`, permitindo que receba as GPOs vinculadas à OU corporativa.
 
-![Estrutura de OUs SOCLAB-Corp no ADUC](../evidence/fase1-dc01-ad-ou-soclab-corp.png)
+![Estrutura de OUs SOCLAB-Corp no ADUC](../evidence/fase1/fase1-dc01-ad-ou-soclab-corp.png)
 *Evidência: Active Directory Users and Computers (`DC01.soclab.local`) mostrando a OU `SOCLAB-Corp` e suas sub-OUs `Computadores`, `Grupos`, `Servidores` e `Usuarios`.*
 
-![Grupos globais AGDLP no ADUC](../evidence/fase1-dc01-ad-grupos-agdlp.png)
+![Grupos globais AGDLP no ADUC](../evidence/fase1/fase1-dc01-ad-grupos-agdlp.png)
 *Evidência: grupos de segurança globais `GG-FINANCEIRO`, `GG-RH` e `GG-TI` dentro de `SOCLAB-Corp\Grupos`.*
 
 ---
@@ -79,7 +79,7 @@ Foram criadas duas GPOs dedicadas à visibilidade de SOC, vinculadas às OUs **`
 | `GPO-SOC-Auditoria-Avancada` | Habilita auditoria avançada do Windows (logon/logoff, criação de processos, alterações no AD, eventos Kerberos) para alimentar o SIEM | `Domain Controllers`, `SOCLAB-Corp` |
 | `GPO-SOC-Firewall-Log` | Habilita o registro de pacotes descartados (`DROP`) e conexões permitidas (`ALLOW`) nos perfis do Windows Firewall em `%systemroot%\system32\logfiles\firewall\pfirewall.log` (`32767` KB) | `Domain Controllers`, `SOCLAB-Corp` |
 
-![GPOs vinculadas no Group Policy Management](../evidence/fase1-dc01-gpo-vinculos.png)
+![GPOs vinculadas no Group Policy Management](../evidence/fase1/fase1-dc01-gpo-vinculos.png)
 *Evidência: Group Policy Management em `soclab.local` exibindo `GPO-SOC-Auditoria-Avancada` e `GPO-SOC-Firewall-Log` habilitadas e vinculadas a `Domain Controllers` e `SOCLAB-Corp`.*
 
 ---
