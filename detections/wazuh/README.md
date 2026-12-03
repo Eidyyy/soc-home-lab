@@ -1,8 +1,13 @@
-# Detecções customizadas no Wazuh — Cenário 01 (`T1046`)
+# Detecções customizadas no Wazuh (`T1046` e `T1110`)
 
-Artefatos desenvolvidos e validados no **SOC Home Lab** para o cenário **01 — `T1046` (Network Service Discovery)** usando **análise heurística** em duas camadas complementares:
-1. **Endpoints Windows (`DC01` e `WIN11-CLI01`):** regra `100510` sobre `pfirewall.log` (Rodada 2/2b).
-2. **Sensor de rede Linux (`WEB01` com Suricata `8.0.3`):** regras `100519` e `100520` sobre `/var/log/suricata/eve.json` (Rodada 3/3b).
+Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurística** nos cenários da Fase 3:
+1. **Cenário 01 (`T1046` — Varredura de rede e serviços):**
+   - **Endpoints Windows (`DC01` e `WIN11-CLI01`):** regra `100510` sobre `pfirewall.log` (Rodada 2/2b).
+   - **Sensor de rede Linux (`WEB01` com Suricata `8.0.3`):** regras `100519` e `100520` sobre `/var/log/suricata/eve.json` (Rodada 3/3b).
+2. **Cenário 02 (`T1110` — Força bruta e Password Spraying):**
+   - **Sensor de rede Linux (`WEB01` Suricata):** regra `100521` elevando assinaturas `ET SCAN` de força bruta explícita (`sid:2006546`) para `T1110` nível `8`.
+   - **Endpoint Linux (`WEB01` OpenSSH `9.8+`):** regra `100530` alertando penalidade nativa `PerSourcePenalties` (`srclimit_penalise` / `penalty: failed authentication`).
+   - **Endpoints Windows (`DC01` e `WIN11-CLI01`):** regra heurística `100531` detectando *Password Spraying* (`T1110.003`) sobre `60122` (`Event ID 4625`) com `3+` contas distintas pelo mesmo IP em 5 minutos.
 
 ---
 
@@ -13,9 +18,12 @@ Artefatos desenvolvidos e validados no **SOC Home Lab** para o cenário **01 —
 | [`../../configs/wazuh/agent-localfile-pfirewall.xml`](../../configs/wazuh/agent-localfile-pfirewall.xml) | `C:\Program Files (x86)\ossec-agent\ossec.conf` (`DC01` e `WIN11-CLI01`) | Instrui o agente Windows a coletar o `pfirewall.log` (`syslog`) |
 | [`../../configs/wazuh/agent-localfile-suricata.xml`](../../configs/wazuh/agent-localfile-suricata.xml) | `/var/ossec/etc/ossec.conf` (`WEB01`) | Instrui o agente Linux a coletar `/var/log/suricata/eve.json` (`json`) |
 | [`windows-firewall_rules.xml`](windows-firewall_rules.xml) | `/var/ossec/etc/rules/windows-firewall_rules.xml` (`SIEM01`) | Regra heurística `100510` (nível 10, MITRE `T1046`) sobre regra nativa `4101` |
-| [`suricata_custom_rules.xml`](suricata_custom_rules.xml) | `/var/ossec/etc/rules/suricata_custom_rules.xml` (`SIEM01`) | Regras `100519` (nível 5, `ET SCAN`) e `100520` (nível 10, correlação heurística `T1046`) sobre regra nativa `86601` |
+| [`suricata_custom_rules.xml`](suricata_custom_rules.xml) | `/var/ossec/etc/rules/suricata_custom_rules.xml` (`SIEM01`) | Regras `100519` (nível 5, `ET SCAN`), `100520` (nível 10, `T1046`) e **`100521`** (nível 8, `T1110`/`T1110.001`) sobre regra nativa `86601` |
+| [`t1110_brute_force_rules.xml`](t1110_brute_force_rules.xml) | `/var/ossec/etc/rules/t1110_brute_force_rules.xml` (`SIEM01`) | Regras **`100530`** (nível 8, OpenSSH `9.8+` `PerSourcePenalties`) e **`100531`** (nível 10, análise heurística de *Password Spraying* Windows `T1110.003`) |
 | [`amostra-pfirewall.log`](amostra-pfirewall.log) | Uso local no `wazuh-logtest` (`SIEM01`) | Linhas de teste para validar decoder `windows-firewall` e disparo da `100510` |
 | [`amostra-suricata-eve.json`](amostra-suricata-eve.json) | Uso local no `wazuh-logtest` (`SIEM01`) | 3 alertas reais `ET SCAN` para validar disparo de `100519` e `100520` |
+| [`amostra-suricata-t1110.json`](amostra-suricata-t1110.json) | Uso local no `wazuh-logtest` (`SIEM01`) | Alerta real `sid:2006546` (`Likely BruteForce Attack`) para validar `100521` |
+| [`amostra-openssh-penalty.log`](amostra-openssh-penalty.log) | Uso local no `wazuh-logtest` (`SIEM01`) | Linhas reais do OpenSSH `9.8+` (`srclimit_penalise` / `drop connection`) para validar `100530` |
 
 ---
 
@@ -60,19 +68,27 @@ No ruleset nativo (`0475-suricata_rules.xml`), qualquer alerta JSON do Suricata 
 
 ---
 
-## 3. Instalação no manager (`SIEM01`)
+## 3. Cenário 02 — Força Bruta e Password Spraying (`100521`, `100530` e `100531`)
+
+- **`100521` (em `suricata_custom_rules.xml`, nível `8`, `T1110`/`T1110.001`):** especializa a `100519` com `<field name="alert.signature" type="pcre2">(?i)brute\s*force</field>` para que assinaturas como `ET SCAN LibSSH Based Frequent SSH Connections Likely BruteForce Attack` (`sid:2006546`) não fiquem subnotificadas como varredura `T1046` nível `5`.
+- **`100530` (em `t1110_brute_force_rules.xml`, nível `8`, `T1110`/`T1110.001`):** filha da regra `5700` (decoder `sshd`), alerta quando o OpenSSH `9.8+` ativa `PerSourcePenalties` (`srclimit_penalise:` ou `penalty: failed authentication`), linhas que no ruleset padrão do Wazuh `4.14.10` caíam na regra `1002` (nível `2`) e eram descartadas silenciosamente.
+- **`100531` (em `t1110_brute_force_rules.xml`, nível `10`, `T1110`/`T1110.003`):** aplica **análise heurística** sobre a regra nativa `60122` (`Event ID 4625`) correlacionando **`3` ou mais contas distintas** (`<different_field>win.eventdata.targetUserName</different_field>`) a partir do **mesmo IP** (`<same_field>win.eventdata.ipAddress</same_field>`) em `300` segundos — fechando a lacuna da regra nativa `60204`, que exige `8` falhas em `240` segundos.
+
+---
+
+## 4. Instalação no manager (`SIEM01`)
 
 ```bash
-sudo cp windows-firewall_rules.xml suricata_custom_rules.xml /var/ossec/etc/rules/
-sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml
-sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml
+sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml /var/ossec/etc/rules/
+sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml
+sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml
 sudo /var/ossec/bin/wazuh-analysisd -t
 sudo systemctl restart wazuh-manager
 ```
 
 ---
 
-## 4. Validação no `wazuh-logtest`
+## 5. Validação no `wazuh-logtest` e ao vivo
 
 ### Testando a regra `100510` (`pfirewall.log`)
 ```bash
@@ -80,17 +96,29 @@ sudo /var/ossec/bin/wazuh-logtest < amostra-pfirewall.log
 ```
 As linhas `DROP TCP` casam com o decoder nativo `windows-firewall` (`4101`) e, ao atingir **3 portas de destino distintas** (`different_dstport`) em 120 s, disparam a **`100510`** (nível 10, `T1046`).
 
-### Testando as regras `100519` e `100520` (Suricata `eve.json`)
+### Testando as regras `100519` e `100520` (Suricata `eve.json` — `T1046`)
 ```bash
 sudo /var/ossec/bin/wazuh-logtest < amostra-suricata-eve.json
 ```
 As duas primeiras linhas JSON (`3306` e `5801`) disparam **`100519`** (nível 5, `T1046`), e a terceira linha (`1433`) dispara **`100520`** (nível 10, `frequency="3"`, `T1046`).
 
+### Testando as regras `100521` e `100530` (`T1110`)
+```bash
+sudo /var/ossec/bin/wazuh-logtest < amostra-suricata-t1110.json
+sudo /var/ossec/bin/wazuh-logtest < amostra-openssh-penalty.log
+```
+- `amostra-suricata-t1110.json` dispara **`100521`** (nível `8`, `T1110`, `T1110.001`).
+- `amostra-openssh-penalty.log` dispara **`100530`** (nível `8`, `T1110`, `T1110.001`) nas duas linhas do OpenSSH `9.8+`.
+- **`100531`** (`windows_eventchannel`): validada ao vivo no `DC01` com uma única onda de 3 contas distintas (`ana.silva`, `bruno.costa`, `carla.souza`), disparando nível `10` (`T1110,T1110.003`) em **30 ms** sem disparo da `60204`.
+
 ---
 
-## 5. Notas de calibração e tuning (Fase 4)
+## 6. Notas de calibração e tuning (Fase 4)
 
 - **`100510` (`pfirewall.log`):** o limiar baixo (`frequency="3"`, `timeframe="120"`) foi necessário porque o firewall do Windows registrou apenas `8` linhas `DROP` no `DC01` e `18` no `WIN11-CLI01` frente a ~65 mil portas filtradas; a regra foi mantida sem `ignore="60"` para preservar a duplicata observada no `WIN11-CLI01` como caso de tuning.
 - **`100519`/`100520` (Suricata):** durante a operação do lab foram observados dois ruídos benignos relevantes para tuning na Fase 4:
   1. `ET INFO Spotify P2P Client` (`sid: 2027397`): broadcast do host Windows (`10.10.10.1 → 10.10.10.255:57621`).
   2. `ET SCAN Potential SSH Scan` (`100519`): acesso SSH administrativo do host (`10.10.10.1 → 10.10.10.66:22`).
+- **Sysmon Windows (`92213`/`92217`) observados no Cenário 02 (`DC01`):**
+  1. `92213` (nível `15`): `powershell.exe` criando `__PSScriptPolicyTest_*.ps1` em `AppData\Local\Temp` (checagem nativa de AppLocker/WDAC) e `cleanmgr.exe` (`SilentCleanup`) extraindo DLLs do DISM.
+  2. `92217` (nível `6`): `MpCmdRun.exe` (Windows Defender) gravando `mpam-*.exe` em `Temp`.

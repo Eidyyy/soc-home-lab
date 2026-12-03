@@ -1,0 +1,38 @@
+=== INICIO RODADA 2A (SMB - T1110.001) ===
+2026-12-02T14:46:07-03:00
+SMB                      10.10.10.10     445    DC01             [*] Windows Server 2022 Build 20348 x64 (name:DC01) (domain:soclab.local) (signing:True) (SMBv1:None) (Null Auth:True)
+SMB                      10.10.10.10     445    DC01             [*] Windows Server 2022 Build 20348 x64 (name:DC01) (domain:soclab.local) (signing:True) (SMBv1:None) (Null Auth:True)
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:cssjknvsdjv STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:cssjknvsdjv STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:sjvnsdknvids STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:sjvnsdknvids STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:sivsdiovmsd STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:sivsdiovmsd STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:sdknvdskomvsd STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:sdknvdskomvsd STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:sdimvsdoaoqw=-x STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:sdimvsdoaoqw=-x STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:x3q9ud89032d23di STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:x3q9ud89032d23di STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:aomca[pc][qwc[]q STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:aomca[pc][qwc[]q STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:apls,cmaosp,cpowa STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:apls,cmaosp,cpowa STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:ca[ps,cpos,c[a STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:ca[ps,cpos,c[a STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:asc,ko-weic902 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:asc,ko-weic902 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:cwe0-ck939340 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:cwe0-ck939340 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:ck4930340934 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:ck4930340934 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:ck93-4ck9034 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:ck93-4ck9034 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:k943c-3 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:k943c-3 STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:d29du023d STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva:d29du023d STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva: STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local2\ana.silva: STATUS_LOGON_FAILURE 
+=== FIM RODADA 2A (SMB - T1110.001) ===
+2026-12-02T14:48:03-03:00

@@ -1,5 +1,5 @@
 <!--
-  CyberLab - Regras de análise heurística para varredura de portas (T1046) via Suricata IDS
+  CyberLab - Regras de análise heurística para Suricata IDS (T1046 e T1110)
 
   Usa o decoder nativo JSON e a regra nativa 86601 ("Suricata: Alert") de 0475-suricata_rules.xml.
   Campos dinâmicos JSON do Suricata (src_ip, dest_ip, dest_port) são correlacionados via
@@ -32,6 +32,20 @@
       <id>T1046</id>
     </mitre>
     <group>recon,port_scan,attack,</group>
+  </rule>
+
+  <!-- Cenário 02 (T1110): eleva assinaturas ET SCAN que indicam explicitamente força bruta
+       (ex.: sid 2006546 "ET SCAN LibSSH Based Frequent SSH Connections Likely BruteForce Attack")
+       de nível 5 / T1046 para nível 8 / T1110 -->
+  <rule id="100521" level="8">
+    <if_sid>100519</if_sid>
+    <field name="alert.signature" type="pcre2">(?i)brute\s*force</field>
+    <description>Suricata: possível força bruta via IDS ($(alert.signature)) de $(src_ip) para $(dest_ip):$(dest_port).</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1110.001</id>
+    </mitre>
+    <group>authentication_failures,brute_force,attack,</group>
   </rule>
 
 </group>

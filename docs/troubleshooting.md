@@ -109,3 +109,32 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
 ### Correlação de campos JSON dinâmicos no Wazuh (`src_ip` vs `srcip`)
 - **Causa:** eventos do Suricata `eve.json` são decodificados pelo decoder `json`, produzindo campos dinâmicos `src_ip`, `dest_ip` e `dest_port` (diferentes dos campos estáticos `srcip`/`dstip`/`dstport` do decoder `windows-firewall`).
 - **Solução:** utilizar `<same_field>src_ip</same_field>`, `<same_field>dest_ip</same_field>` e `<different_field>dest_port</different_field>` na regra heurística `100520`, validando antes com 3 eventos reais no `/var/ossec/bin/wazuh-logtest`.
+
+---
+
+## 5. Telemetria de autenticação e regras customizadas (Cenário `T1110`)
+
+### `Connection reset by peer` na `WEB01` e silêncio no SIEM para `PerSourcePenalties` (OpenSSH `9.8+`)
+- **Sintoma:** uma segunda rajada SSH contra a `WEB01` (`10.10.10.20:22`) falhou imediatamente com `Connection reset by peer`, sem gerar alerta correspondente no Wazuh.
+- **Diagnóstico com evidência:** `journalctl -u ssh` mostrou o mecanismo nativo `PerSourcePenalties` do OpenSSH `9.8+` (Ubuntu `26.04.1 LTS`) ativando penalidade de `16 s` (`srclimit_penalise: 10.10.10.66/32: activating ipv4 penalty of 16 seconds for penalty: failed authentication`) e descartando a conexão seguinte (`drop connection #0`). No `wazuh-logtest`, ambas as linhas caíram na regra genérica `1002` (nível `2`, abaixo do limiar de alerta `3`).
+- **Solução:** criação da regra customizada `100530` (nível `8`, `T1110`/`T1110.001`) filha da `5700`, validada no `wazuh-logtest`.
+
+### `WIN11-CLI01` sem receber tráfego RDP após religar as VMs
+- **Sintoma:** a primeira tentativa da Rodada 3 contra `10.10.10.100:3389` gerou `0` eventos `4625` na `WIN11-CLI01` e `0` alertas no `SIEM01`.
+- **Causa:** a estação `WIN11-CLI01` (que usa DHCP) foi ligada antes do `DC01` (servidor DHCP da `VMnet2`), obtendo endereço diferente de `10.10.10.100`.
+- **Solução:** sempre inicializar o `DC01` primeiro (ou renovar o lease DHCP com `ipconfig /renew` após o `DC01` subir) e confirmar o IP atual com `Get-NetIPAddress`.
+
+### Falhas RDP no Windows 11 com `LogonType 3` e sem Event ID `140` no `RdpCoreTS`
+- **Sintoma:** todas as 32 falhas `4625` na Rodada 3 (RDP) registraram `LogonType 3` (Network) em vez de `LogonType 10`, e não houve Event ID `140` em `RdpCoreTS/Operational` (além de o canal não estar configurado no `ossec.conf` do agente).
+- **Causa:** com NLA (*Network Level Authentication* / CredSSP) habilitado por padrão no Windows 11, a falha de credenciais ocorre antes da criação da sessão gráfica RDP.
+- **Solução investigativa:** correlacionar o timestamp dos eventos `4625` na `WIN11-CLI01` com os alertas `ET INFO RDP - Response To External Host` (`86601`) do Suricata na `WEB01` (~450–536 ms de antecedência), confirmando o vetor RDP.
+
+### Alertas `92213` (nível `15`) e `92217` (nível `6`) no `DC01` durante investigação
+- **Sintoma:** durante a Rodada 2 no `DC01`, o Dashboard exibiu alerta de severidade `15` (`92213 — Executable file dropped in folder commonly used by malware`) e alertas de severidade `6` (`92217`).
+- **Diagnóstico com evidência:** consulta aos campos Sysmon Event ID `11` (`image` e `targetFilename`) no `ossec-alerts-02.json` comprovou que eram processos nativos do Windows: `powershell.exe` criando `__PSScriptPolicyTest_*.ps1` em `Temp` (checagem automática de AppLocker/WDAC ao abrir o PowerShell), `cleanmgr.exe` (`SilentCleanup`) extraindo DLLs do DISM e `MpCmdRun.exe` (Windows Defender) gravando `mpam-*.exe`.
+- **Solução:** classificados como falsos positivos legítimos e adicionados à fila de tuning da Fase 4.
+
+### `alerts.json` vazio ao consultar eventos do dia anterior (`ossec-alerts-DD.json` sem `.gz`)
+- **Sintoma:** ao rodar `zgrep` no arquivo `.json.gz` do dia anterior, o arquivo não existia, mesmo tendo havido rotação à meia-noite.
+- **Causa:** quando a VM `SIEM01` é desligada antes da rotina de compressão, o arquivo rotacionado em `/var/ossec/logs/alerts/AAAA/Mês/` fica salvo como `ossec-alerts-DD.json` (sem `.gz`).
+- **Solução:** listar o diretório com `ls -la /var/ossec/logs/alerts/AAAA/Mês/` e usar `grep` (para `.json`) ou `zgrep` (para `.json.gz`).

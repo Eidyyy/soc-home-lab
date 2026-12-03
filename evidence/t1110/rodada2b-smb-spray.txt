@@ -1,0 +1,9 @@
+=== INICIO RODADA 2B (SMB SPRAYING - T1110.003) ===
+2026-12-02T14:51:43-03:00
+=== FIM RODADA 2B (SMB SPRAYING - T1110.003) ===
+2026-12-02T14:52:09-03:00
+SMB                      10.10.10.10     445    DC01             [*] Windows Server 2022 Build 20348 x64 (name:DC01) (domain:soclab.local) (signing:True) (SMBv1:None) (Null Auth:True)
+SMB                      10.10.10.10     445    DC01             [-] soclab.local\ana.silva:senha_teste STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local\bruno.costa:senha_teste STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local\carla.souza:senha_teste STATUS_LOGON_FAILURE 
+SMB                      10.10.10.10     445    DC01             [-] soclab.local\:senha_teste STATUS_LOGON_FAILURE 

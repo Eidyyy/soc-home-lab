@@ -1,0 +1,2 @@
+Dec  2 14:17:33 web01 sshd[1841]: srclimit_penalise: 10.10.10.66/32: activating ipv4 penalty of 16 seconds for penalty: failed authentication
+Dec  2 14:17:45 web01 sshd[1841]: drop connection #0 from [10.10.10.66]:44120 on [10.10.10.20]:22 penalty: failed authentication
