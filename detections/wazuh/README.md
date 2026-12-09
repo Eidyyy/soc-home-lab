@@ -1,4 +1,4 @@
-# Detecções customizadas no Wazuh (`T1046` e `T1110`)
+# Detecções customizadas no Wazuh (`T1046`, `T1110` e `T1558.003`)
 
 Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurística** nos cenários da Fase 3:
 1. **Cenário 01 (`T1046` — Varredura de rede e serviços):**
@@ -8,6 +8,8 @@ Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurí
    - **Sensor de rede Linux (`WEB01` Suricata):** regra `100521` elevando assinaturas `ET SCAN` de força bruta explícita (`sid:2006546`) para `T1110` nível `8`.
    - **Endpoint Linux (`WEB01` OpenSSH `9.8+`):** regra `100530` alertando penalidade nativa `PerSourcePenalties` (`srclimit_penalise` / `penalty: failed authentication`).
    - **Endpoints Windows (`DC01` e `WIN11-CLI01`):** regra heurística `100531` detectando *Password Spraying* (`T1110.003`) sobre `60122` (`Event ID 4625`) com `3+` contas distintas pelo mesmo IP em 5 minutos.
+3. **Cenário 03 (`T1558.003` — Kerberoasting):**
+   - **Controlador de domínio (`DC01`, Event ID `4769`):** regras heurísticas `100540` (nível `10`, TGS com criptografia RC4 `0x17` contra conta de serviço) e `100541` (nível `12`, correlação de `3+` requisições em `120 s`), herdando de `60106, 92651` para contornar o silenciamento nativo da `92651` (`level="0"`).
 
 ---
 
@@ -20,6 +22,7 @@ Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurí
 | [`windows-firewall_rules.xml`](windows-firewall_rules.xml) | `/var/ossec/etc/rules/windows-firewall_rules.xml` (`SIEM01`) | Regra heurística `100510` (nível 10, MITRE `T1046`) sobre regra nativa `4101` |
 | [`suricata_custom_rules.xml`](suricata_custom_rules.xml) | `/var/ossec/etc/rules/suricata_custom_rules.xml` (`SIEM01`) | Regras `100519` (nível 5, `ET SCAN`), `100520` (nível 10, `T1046`) e **`100521`** (nível 8, `T1110`/`T1110.001`) sobre regra nativa `86601` |
 | [`t1110_brute_force_rules.xml`](t1110_brute_force_rules.xml) | `/var/ossec/etc/rules/t1110_brute_force_rules.xml` (`SIEM01`) | Regras **`100530`** (nível 8, OpenSSH `9.8+` `PerSourcePenalties`) e **`100531`** (nível 10, análise heurística de *Password Spraying* Windows `T1110.003`) |
+| [`t1558_kerberoasting_rules.xml`](t1558_kerberoasting_rules.xml) | `/var/ossec/etc/rules/t1558_kerberoasting_rules.xml` (`SIEM01`) | Regras **`100540`** (nível 10, TGS RC4 `0x17` contra conta de serviço) e **`100541`** (nível 12, correlação `3+` em `120 s`), MITRE `T1558`/`T1558.003` |
 | [`amostra-pfirewall.log`](amostra-pfirewall.log) | Uso local no `wazuh-logtest` (`SIEM01`) | Linhas de teste para validar decoder `windows-firewall` e disparo da `100510` |
 | [`amostra-suricata-eve.json`](amostra-suricata-eve.json) | Uso local no `wazuh-logtest` (`SIEM01`) | 3 alertas reais `ET SCAN` para validar disparo de `100519` e `100520` |
 | [`amostra-suricata-t1110.json`](amostra-suricata-t1110.json) | Uso local no `wazuh-logtest` (`SIEM01`) | Alerta real `sid:2006546` (`Likely BruteForce Attack`) para validar `100521` |
@@ -76,19 +79,29 @@ No ruleset nativo (`0475-suricata_rules.xml`), qualquer alerta JSON do Suricata 
 
 ---
 
-## 4. Instalação no manager (`SIEM01`)
+## 4. Cenário 03 — Kerberoasting (`100540` e `100541`)
+
+### Por que herdar de `<if_sid>60106, 92651</if_sid>`
+No ruleset nativo do Wazuh `4.14.10`, o Event ID `4769` casa primeiro com `60106` (nível `3`, *Windows Logon Success*). Entretanto, em `0840-win_event_channel.xml`, a regra **`92651`** (`level="0"`) captura qualquer evento filho de `60106` cujo `win.eventdata.ipAddress` contenha um IPv4 diferente de `127.0.0.1` — sem restringir `eventID=4624`. Como o `4769` remoto chega com `::ffff:<IP>`, a `92651` silencia completamente o evento. Herdar de `60106, 92651` garante cobertura tanto para requisições remotas quanto locais (`::1`).
+
+- **`100540` (em `t1558_kerberoasting_rules.xml`, nível `10`, `T1558`/`T1558.003`):** exige `win.system.eventID = ^4769$`, `win.eventdata.ticketEncryptionType = ^0x17$` (RC4-HMAC) e `win.eventdata.status = ^0x0$`, excluindo com `negate="yes"` contas de máquina terminadas em `$` e `krbtgt` em `serviceName` e contas de máquina (`$`) em `targetUserName`.
+- **`100541` (em `t1558_kerberoasting_rules.xml`, nível `12`, `T1558`/`T1558.003`):** correlação heurística (`frequency="3"`, `timeframe="120"`) sobre `100540` com `<same_field>win.eventdata.targetUserName</same_field>` e `<same_field>win.eventdata.ipAddress</same_field>`.
+
+---
+
+## 5. Instalação no manager (`SIEM01`)
 
 ```bash
-sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml /var/ossec/etc/rules/
-sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml
-sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml
+sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml t1558_kerberoasting_rules.xml /var/ossec/etc/rules/
+sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml
+sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml
 sudo /var/ossec/bin/wazuh-analysisd -t
 sudo systemctl restart wazuh-manager
 ```
 
 ---
 
-## 5. Validação no `wazuh-logtest` e ao vivo
+## 6. Validação no `wazuh-logtest` e ao vivo
 
 ### Testando a regra `100510` (`pfirewall.log`)
 ```bash
@@ -111,9 +124,12 @@ sudo /var/ossec/bin/wazuh-logtest < amostra-openssh-penalty.log
 - `amostra-openssh-penalty.log` dispara **`100530`** (nível `8`, `T1110`, `T1110.001`) nas duas linhas do OpenSSH `9.8+`.
 - **`100531`** (`windows_eventchannel`): validada ao vivo no `DC01` com uma única onda de 3 contas distintas (`ana.silva`, `bruno.costa`, `carla.souza`), disparando nível `10` (`T1110,T1110.003`) em **30 ms** sem disparo da `60204`.
 
+### Validando `100540` e `100541` (`T1558.003`)
+- **`100540` e `100541`** (`windows_eventchannel`): validadas ao vivo no `DC01` em 4 execuções contra `svc.backup` (`MSSQLSvc/dc01.soclab.local:1433`, `0x17` RC4), gerando `3` × `100540` (nível `10`) e `1` × `100541` (nível `12` na 3ª ocorrência dentro de 120 s), com latência ponta a ponta de **`860 ms`** e `0` falsos positivos sobre `DC01$` / `krbtgt` (`0x12`).
+
 ---
 
-## 6. Notas de calibração e tuning (Fase 4)
+## 7. Notas de calibração e tuning (Fase 4)
 
 - **`100510` (`pfirewall.log`):** o limiar baixo (`frequency="3"`, `timeframe="120"`) foi necessário porque o firewall do Windows registrou apenas `8` linhas `DROP` no `DC01` e `18` no `WIN11-CLI01` frente a ~65 mil portas filtradas; a regra foi mantida sem `ignore="60"` para preservar a duplicata observada no `WIN11-CLI01` como caso de tuning.
 - **`100519`/`100520` (Suricata):** durante a operação do lab foram observados dois ruídos benignos relevantes para tuning na Fase 4:

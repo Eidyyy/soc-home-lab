@@ -138,3 +138,17 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
 - **Sintoma:** ao rodar `zgrep` no arquivo `.json.gz` do dia anterior, o arquivo não existia, mesmo tendo havido rotação à meia-noite.
 - **Causa:** quando a VM `SIEM01` é desligada antes da rotina de compressão, o arquivo rotacionado em `/var/ossec/logs/alerts/AAAA/Mês/` fica salvo como `ossec-alerts-DD.json` (sem `.gz`).
 - **Solução:** listar o diretório com `ls -la /var/ossec/logs/alerts/AAAA/Mês/` e usar `grep` (para `.json`) ou `zgrep` (para `.json.gz`).
+
+---
+
+## 6. Telemetria Kerberos e ponto cego no ruleset nativo (Cenário `T1558.003`)
+
+### Event ID `4769` remoto desaparecia completamente do Wazuh Dashboard e `alerts.json`
+- **Sintoma:** durante a Rodada 1 de Kerberoasting, o `DC01` registrou múltiplos eventos `4769` (`Service = svc.backup`, `EncType = 0x17`, `SourceIP = ::ffff:10.10.10.66`), mas nenhum deles apareceu no Dashboard nem no `alerts.json` — apenas os 29 eventos `4769` locais (`ipAddress = ::1`) apareciam sob a regra `60106`.
+- **Diagnóstico com evidência:** a inspeção das filhas da `60106` (`grep -rn "<if_sid>60106</if_sid>" /var/ossec/ruleset/rules/`) revelou que a regra nativa **`92651`** (`0840-win_event_channel.xml`, `level="0"`) captura qualquer evento filho de `60106` cujo `win.eventdata.ipAddress` contenha padrão IPv4 diferente de `127.0.0.1`, **sem restringir `win.system.eventID` para `^4624$`**. Como nenhuma filha da `92651` (`92652` NTLM, `92653` RDP, `99920` IP malicioso) casa com `4769`, o evento morre silenciosamente em `level="0"`.
+- **Solução:** fazer a regra customizada de **análise heurística** `100540` herdar explicitamente de **`<if_sid>60106, 92651</if_sid>`** (em `t1558_kerberoasting_rules.xml`), garantindo captura tanto para pedidos remotos quanto locais (`::1`), validada ao vivo com latência de `860 ms`.
+
+### Suricata (`WEB01`) registrou `ldap` e `KRB_TGS_REP`, mas sem gerar `event_type: "alert"`
+- **Sintoma:** na Rodada 2, nenhuma assinatura IDS disparou no Wazuh para o Kerberoasting vindo de `10.10.10.66`.
+- **Diagnóstico com evidência:** a consulta filtrada ao `/var/log/suricata/eve.json` na janela exata (`11:21`, excluindo `dns`) confirmou que o Suricata registrou os eventos de protocolo `event_type: "ldap"` (`:389`) e `event_type: "krb5"` (`:88`, `KRB_TGS_REP`) para todas as 4 execuções, mas `0` eventos `event_type: "alert"` no ruleset ET Open.
+- **Lição:** ausência de alerta no IDS não significa ausência de atividade na rede; a detecção primária de `T1558.003` deve apoiar-se no Event ID `4769` do controlador de domínio, usando a telemetria de protocolo do Suricata como confirmação *cross-source*.

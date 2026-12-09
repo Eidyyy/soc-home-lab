@@ -1,0 +1,50 @@
+<!--
+  CyberLab - Regras de análise heurística para Kerberoasting (T1558.003)
+
+  Contexto descoberto no Cenário 03 (Wazuh 4.14.10):
+  - No ruleset nativo, o Event ID 4769 cai em 60106 (nível 3, "Windows Logon Success").
+  - Para requisições remotas (ipAddress com IPv4, como ::ffff:10.10.10.66), a regra nativa
+    92651 (0840-win_event_channel.xml, level="0") sequestra o evento da 60106 porque não
+    filtra eventID=4624, silenciando completamente o 4769 remoto no SIEM.
+  - Por isso a regra 100540 herda de "60106, 92651", cobrindo tanto pedidos remotos quanto locais.
+
+  100540: Análise heurística para requisição suspeita de TGS Kerberos (Event ID 4769) com
+          criptografia RC4-HMAC (0x17) e status de sucesso (0x0) contra conta de serviço
+          (exclui contas de máquina terminadas em "$" e "krbtgt").
+  100541: Correlação heurística de volume/repetição — 3 ou mais disparos de 100540 pelo
+          mesmo usuário e IP em 120 segundos (nível 12).
+
+  Instalar no manager (SIEM01) em: /var/ossec/etc/rules/t1558_kerberoasting_rules.xml
+-->
+<group name="windows,windows_security,kerberos,">
+
+  <!-- Análise heurística: requisição TGS com RC4 (0x17) para conta de serviço -->
+  <rule id="100540" level="10">
+    <if_sid>60106, 92651</if_sid>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType" type="pcre2">^0x17$</field>
+    <field name="win.eventdata.status" type="pcre2">^0x0$</field>
+    <field name="win.eventdata.serviceName" type="pcre2" negate="yes">(?i)\$$|^krbtgt$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2" negate="yes">\$</field>
+    <description>Possível Kerberoasting (análise heurística): $(win.eventdata.targetUserName) solicitou ticket TGS com criptografia RC4 (0x17) para o serviço $(win.eventdata.serviceName) a partir de $(win.eventdata.ipAddress).</description>
+    <mitre>
+      <id>T1558</id>
+      <id>T1558.003</id>
+    </mitre>
+    <group>kerberoasting,credential_access,attack,</group>
+  </rule>
+
+  <!-- Correlação heurística: múltiplas requisições TGS RC4 pelo mesmo usuário/IP em 2 min -->
+  <rule id="100541" level="12" frequency="3" timeframe="120">
+    <if_matched_sid>100540</if_matched_sid>
+    <same_field>win.eventdata.targetUserName</same_field>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Possível Kerberoasting em lote ou repetido (análise heurística): $(win.eventdata.targetUserName) disparou 3 ou mais requisições TGS RC4 (0x17) a partir de $(win.eventdata.ipAddress) em 2 minutos.</description>
+    <mitre>
+      <id>T1558</id>
+      <id>T1558.003</id>
+    </mitre>
+    <group>kerberoasting,credential_access,attack,</group>
+  </rule>
+
+</group>
