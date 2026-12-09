@@ -193,31 +193,31 @@ A consulta `Get-WinEvent` no `DC01` comprovou um contraste limpo entre atividade
 
 ## 8. Evidências
 
-![Pré-voo no DC01 com data, auditoria Kerberos e conta svc.backup sem SPN](../evidence/fase3/fase3-dc01-t1558-preflight-auditoria-spn.png)
+![Pré-voo no DC01 com data, auditoria Kerberos e conta svc.backup sem SPN](../evidence/t1558/fase3-dc01-t1558-preflight-auditoria-spn.png)
 *Evidência 1 (Pré-voo — `DC01`): confirmação de relógio (`UTC-3`), `Kerberos Service Ticket Operations: Success` no `auditpol` e `svc.backup` inicialmente sem SPN nem `msDS-SupportedEncryptionTypes`.*
 
-![Configuração do SPN MSSQLSvc/dc01.soclab.local:1433 em svc.backup no ADUC](../evidence/fase3/fase3-dc01-t1558-spn-svc-backup.png)
+![Configuração do SPN MSSQLSvc/dc01.soclab.local:1433 em svc.backup no ADUC](../evidence/t1558/fase3-dc01-t1558-spn-svc-backup.png)
 *Evidência 2 (Preparação — `DC01` ADUC): cadastro do SPN `MSSQLSvc/dc01.soclab.local:1433` no `Attribute Editor` da conta `svc.backup` (validado posteriormente via `setspn -L svc.backup`).*
 
-![Execução sanitizada da Rodada 1 no KALI01 com enumeração do SPN e recebimento de TGS RC4](../evidence/fase3/fase3-kali01-t1558-rodada1-kerberoast.png)
+![Execução sanitizada da Rodada 1 no KALI01 com enumeração do SPN e recebimento de TGS RC4](../evidence/t1558/fase3-kali01-t1558-rodada1-kerberoast.png)
 *Evidência 3 (Rodada 1 — `KALI01`, sanitizada): enumeração LDAP do SPN `MSSQLSvc/dc01.soclab.local:1433` (`svc.backup`) e recebimento do ticket `$krb5tgs$23$*...` (RC4) com senha e ciphertext redatados.*
 
-![Eventos 4769 no DC01 via PowerShell comprovando RC4 0x17 contra svc.backup vs AES 0x12](../evidence/fase3/fase3-dc01-t1558-rodada1-4769-powershell.png)
+![Eventos 4769 no DC01 via PowerShell comprovando RC4 0x17 contra svc.backup vs AES 0x12](../evidence/t1558/fase3-dc01-t1558-rodada1-4769-powershell.png)
 *Evidência 4 (Rodada 1 — `DC01` PowerShell): `Get-WinEvent` filtrando Event ID `4769`, evidenciando `EncType = 0x17` (RC4) em `svc.backup` vindo de `::ffff:10.10.10.66` em contraste com `0x12` (AES256) nos pedidos legítimos de `DC01$`.*
 
-![Wazuh Dashboard na Rodada 1 sem nenhum alerta para o Event ID 4769 remoto](../evidence/fase3/fase3-siem01-t1558-rodada1-lacuna-dashboard.png)
+![Wazuh Dashboard na Rodada 1 sem nenhum alerta para o Event ID 4769 remoto](../evidence/t1558/fase3-siem01-t1558-rodada1-lacuna-dashboard.png)
 *Evidência 5 (Rodada 1 — `SIEM01` Dashboard): janela de `10:42:51` exibindo apenas `92652` (logon NTLM do LDAP) e `60137` (logoff), comprovando o ponto cego do `4769` remoto silenciado pela regra nativa `92651` (`level="0"`).*
 
-![Validação ao vivo das regras 100540 e 100541 no SIEM01 via CLI](../evidence/fase3/fase3-siem01-t1558-rodada2-alertas-cli.png)
+![Validação ao vivo das regras 100540 e 100541 no SIEM01 via CLI](../evidence/t1558/fase3-siem01-t1558-rodada2-alertas-cli.png)
 *Evidência 6 (Rodada 2 — `SIEM01` CLI): consulta em `alerts.json` confirmando `3` × `100540` (nível `10`) e `1` × `100541` (nível `12`, na 3ª execução às `11:21:17.019`), todos mapeados para `T1558,T1558.003`.*
 
-![JSON completo do alerta 100540 com MITRE ATT&CK e latência de 860 ms](../evidence/fase3/fase3-siem01-t1558-rodada2-alerta-json.png)
+![JSON completo do alerta 100540 com MITRE ATT&CK e latência de 860 ms](../evidence/t1558/fase3-siem01-t1558-rodada2-alerta-json.png)
 *Evidência 7 (Rodada 2 — `SIEM01` JSON): payload completo da regra `100540` mostrando enriquecimento MITRE (`Credential Access` / `Kerberoasting`), todos os campos `eventdata` (`0x17`, `svc.backup`, `::ffff:10.10.10.66`) e latência de **`860 ms`** (`systemTime` `14:21:22.205Z` → `timestamp` `11:21:23.065-0300`).*
 
-![Wazuh Dashboard na Rodada 2 exibindo alertas 100540 nível 10 e 100541 nível 12 ao vivo](../evidence/fase3/fase3-siem01-t1558-rodada2-dashboard.png)
+![Wazuh Dashboard na Rodada 2 exibindo alertas 100540 nível 10 e 100541 nível 12 ao vivo](../evidence/t1558/fase3-siem01-t1558-rodada2-dashboard.png)
 *Evidência 8 (Rodada 2 — `SIEM01` Dashboard): visão do analista SOC exibindo a sequência em tempo real `92652` → `100540` (nível `10`) → `100541` (nível `12`).*
 
-![Telemetria de rede do Suricata na WEB01 mostrando pares LDAP e KRB_TGS_REP na Rodada 2](../evidence/fase3/fase3-web01-t1558-rodada2-suricata-krb5.png)
+![Telemetria de rede do Suricata na WEB01 mostrando pares LDAP e KRB_TGS_REP na Rodada 2](../evidence/t1558/fase3-web01-t1558-rodada2-suricata-krb5.png)
 *Evidência 9 (Rodada 2 — `WEB01` Suricata): consulta ao `eve.json` às `11:21` registrando as 4 sequências `ldap` (`389/tcp`) + `krb5` `KRB_TGS_REP` (`88/tcp`) entre `10.10.10.66` e `10.10.10.10`, com `0` eventos `alert`.*
 
 ---

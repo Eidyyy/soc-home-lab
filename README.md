@@ -88,7 +88,7 @@ Cada cenário concluído segue o [modelo de relatório de incidente](scenarios/_
 │   ├── 01-t1046-network-service-discovery.md
 │   ├── 02-t1110-brute-force.md
 │   └── 03-t1558-003-kerberoasting.md
-└── evidence/                          # Prints sanitizados por fase (fase1/, fase2/, fase3/) e saídas (t1046/, t1110/)
+└── evidence/                          # Prints sanitizados (fase1/, fase2/, fase3/, t1558/) e saídas (t1046/, t1110/)
 ```
 
 ## Principais aprendizados até aqui
