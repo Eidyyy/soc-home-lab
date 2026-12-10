@@ -1,0 +1,96 @@
+<!--
+  CyberLab - Regras de análise heurística para Pass-the-Hash (T1550.002)
+             e Movimentação Lateral via SMB / Serviços Remotos (T1021.002 / T1569.002)
+
+  Contexto descoberto no Cenário 04 (Rodada 1 — baseline, Wazuh 4.14.10):
+  1. Event ID 4624 (LogonType 3, NTLM):
+     - A regra nativa 92652 (nível 6) dispara igualmente para contas reais e sessões
+       anônimas (ANONYMOUS LOGON / LOGON ANÔNIMO), além de exibir domínio vazio
+       ("User:\bruno.costa") por referenciar subjectDomainName em vez de targetDomainName.
+     - Também se observou que elevatedToken=%%1842 ocorre em logons NTLM tanto com quanto
+       sem privilégio administrativo efetivo (DC01 vs WIN11-CLI01), não servindo isoladamente
+       como filtro de privilégio.
+  2. Event ID 5140 (Acesso a compartilhamento de rede):
+     - Sem Audit File Share na GPO, o acesso a ADMIN$/C$ (Etapa 1B) gerou 0 eventos.
+     - Após habilitar Audit File Share na GPO, o ruleset padrão do Wazuh 4.14.10 apenas
+       gera alerta genérico nível 3 na regra 67017 (0955-WEF-baseline_rules.xml, filha de
+       60103), sem diferenciar shares administrativos (ADMIN$/C$) de shares comuns.
+     - Na Rodada 2 inicial, o padrão "(ADMIN|C)\$$" sem âncora de barra invertida casou
+       também "\\*\IPC$" (porque "IPC$" termina em "C$"). Corrigido para "\\(ADMIN|C)\$$".
+  3. Event ID 7045 (Criação de serviço Windows):
+     - A execução remota completa como NT AUTHORITY\SYSTEM via impacket-smbexec (Etapa 1C)
+       gerou apenas alertas até nível 6 no baseline (61138 nível 5, 92052 nível 4, 92217 nível 6).
+
+  Regras:
+  - 100550 (nível 8):  Logon de rede remoto NTLM (4624 tipo 3, NtLmSsp) de conta de usuário
+                       (exclui contas de máquina "$" e sessões anônimas EN/PT-BR).
+  - 100551 (nível 10): Acesso remoto a compartilhamento administrativo (ADMIN$ / C$) via
+                       Event ID 5140 (filha de 60103).
+  - 100552 (nível 12): Criação de serviço suspeito (Event ID 7045, filha de 61138) invocando
+                       interpretador de comandos (%COMSPEC%/cmd/powershell) ou shares ADMIN$/C$.
+  - 100553 (nível 12): Correlação heurística — 3+ disparos de 100550 pelo mesmo usuário e IP
+                       em 180 segundos (abuso contínuo / movimentação lateral via NTLM).
+
+  Instalar no manager (SIEM01) em: /var/ossec/etc/rules/t1550_pth_lateral_rules.xml
+-->
+<group name="windows,windows_security,windows_system,lateral_movement,">
+
+  <!-- 100550: Análise heurística para logon de rede NTLM de conta de usuário (T1550.002) -->
+  <rule id="100550" level="8">
+    <if_sid>92652</if_sid>
+    <field name="win.system.eventID">^4624$</field>
+    <field name="win.eventdata.logonType">^3$</field>
+    <field name="win.eventdata.logonProcessName" type="pcre2">^NtLmSsp</field>
+    <field name="win.eventdata.targetUserName" type="pcre2" negate="yes">(?i)\$$|^ANONYMOUS LOGON$|^LOGON ANÔNIMO$|^LOGON ANONIMO$</field>
+    <description>Possível Pass-the-Hash (análise heurística): logon de rede NTLM (LogonType 3) da conta $(win.eventdata.targetDomainName)\$(win.eventdata.targetUserName) a partir de $(win.eventdata.ipAddress).</description>
+    <mitre>
+      <id>T1550</id>
+      <id>T1550.002</id>
+      <id>T1078.002</id>
+    </mitre>
+    <group>authentication_success,pass_the_hash,lateral_movement,attack,</group>
+  </rule>
+
+  <!-- 100551: Acesso remoto a compartilhamento administrativo ADMIN$/C$ (Event ID 5140, T1021.002) -->
+  <rule id="100551" level="10">
+    <if_sid>60103, 67017</if_sid>
+    <field name="win.system.eventID">^5140$</field>
+    <field name="win.eventdata.shareName" type="pcre2">(?i)\\(ADMIN|C)\$$</field>
+    <field name="win.eventdata.subjectUserName" type="pcre2" negate="yes">(?i)\$$|^ANONYMOUS LOGON$|^LOGON ANÔNIMO$|^LOGON ANONIMO$</field>
+    <field name="win.eventdata.ipAddress" type="pcre2" negate="yes">^(::1|127\.0\.0\.1)$</field>
+    <description>Movimentação lateral via compartilhamento administrativo (análise heurística): $(win.eventdata.subjectDomainName)\$(win.eventdata.subjectUserName) acessou $(win.eventdata.shareName) a partir de $(win.eventdata.ipAddress).</description>
+    <mitre>
+      <id>T1021</id>
+      <id>T1021.002</id>
+    </mitre>
+    <group>smb_admin_share,lateral_movement,attack,</group>
+  </rule>
+
+  <!-- 100552: Criação de serviço suspeito para execução remota (Event ID 7045, T1021.002 / T1569.002) -->
+  <rule id="100552" level="12">
+    <if_sid>61138</if_sid>
+    <field name="win.system.eventID">^7045$</field>
+    <field name="win.eventdata.imagePath" type="pcre2">(?i)(%COMSPEC%|cmd\.exe|\bcmd\s+/|powershell|pwsh|C\$|ADMIN\$|%SYSTEMROOT%\\+[^\\]+\.bat)</field>
+    <description>Execução remota suspeita via criação de serviço Windows (análise heurística): serviço "$(win.eventdata.serviceName)" configurado como $(win.eventdata.accountName) com comando suspeito ($(win.eventdata.imagePath)).</description>
+    <mitre>
+      <id>T1021.002</id>
+      <id>T1569</id>
+      <id>T1569.002</id>
+    </mitre>
+    <group>remote_service_execution,lateral_movement,execution,attack,</group>
+  </rule>
+
+  <!-- 100553: Correlação heurística de múltiplos logons remotos NTLM pelo mesmo usuário/IP -->
+  <rule id="100553" level="12" frequency="3" timeframe="180">
+    <if_matched_sid>100550</if_matched_sid>
+    <same_field>win.eventdata.targetUserName</same_field>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Atividade repetida de Pass-the-Hash / movimentação lateral NTLM (análise heurística): $(win.eventdata.targetDomainName)\$(win.eventdata.targetUserName) realizou 3 ou mais logons remotos NTLM a partir de $(win.eventdata.ipAddress) em 3 minutos.</description>
+    <mitre>
+      <id>T1550.002</id>
+      <id>T1021.002</id>
+    </mitre>
+    <group>pass_the_hash,lateral_movement,attack,</group>
+  </rule>
+
+</group>

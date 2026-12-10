@@ -152,3 +152,25 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
 - **Sintoma:** na Rodada 2, nenhuma assinatura IDS disparou no Wazuh para o Kerberoasting vindo de `10.10.10.66`.
 - **Diagnóstico com evidência:** a consulta filtrada ao `/var/log/suricata/eve.json` na janela exata (`11:21`, excluindo `dns`) confirmou que o Suricata registrou os eventos de protocolo `event_type: "ldap"` (`:389`) e `event_type: "krb5"` (`:88`, `KRB_TGS_REP`) para todas as 4 execuções, mas `0` eventos `event_type: "alert"` no ruleset ET Open.
 - **Lição:** ausência de alerta no IDS não significa ausência de atividade na rede; a detecção primária de `T1558.003` deve apoiar-se no Event ID `4769` do controlador de domínio, usando a telemetria de protocolo do Suricata como confirmação *cross-source*.
+
+---
+
+## 7. Pass-the-Hash, GPO de auditoria e movimentação lateral (Cenário `T1550.002` / `T1021.002`)
+
+### Habilitar `Audit File Share` na GPO zerou `Audit Logon` (`4624 = 0`) na Rodada 2
+- **Sintoma:** após habilitar `Audit File Share` em *Advanced Audit Policy Configuration* na `GPO-SOC-Auditoria-Avancada` e rodar `gpupdate /force`, os eventos `5140` passaram a chegar normalmente, mas **todos os Event IDs `4624` desapareceram** (tanto no `alerts.json` quanto localmente na `WIN11-CLI01`), e o módulo SCA CIS Benchmark do Wazuh no `DC01` emitiu `19011` (*Ensure 'Audit Logon' is set to 'Success and Failure': Status changed from passed to failed*).
+- **Causa:** conflito clássico do Windows entre *Legacy Audit Policy* e *Advanced Audit Policy*. Quando uma GPO passa a gravar qualquer subcategoria em *Advanced Audit Policy* (`audit.csv`), o Windows sobrescreve as categorias legadas — zerando subcategorias que não estavam configuradas explicitamente na seção avançada.
+- **Solução:** configurar explicitamente **`Logon/Logoff → Audit Logon` (Success and Failure)** (e conferir `Audit Kerberos Service Ticket Operations`) dentro de *Advanced Audit Policy Configuration* na `GPO-SOC-Auditoria-Avancada`, aplicar `gpupdate /force` e validar ambos via `auditpol` usando GUIDs universais (`{0CCE9215-...}` e `{0CCE9224-...}`).
+
+### Regex `(?i)(ADMIN|C)\$$` na regra `100551` disparou indevidamente para `\\*\IPC$`
+- **Sintoma:** na Rodada 2, a regra heurística `100551` (projetada para `ADMIN$` e `C$`) disparou também `3`× para `\\*\IPC$`.
+- **Causa:** a string `IPC$` termina literalmente em `C$` (`IP` + `C$`), casando o padrão sem âncora de separador.
+- **Solução:** ancorar a barra invertida antes do nome do share (**`(?i)\\(ADMIN|C)\$$`**) e herdar de `<if_sid>60103, 67017</if_sid>` (cobrindo a regra nativa `67017` em `0955-WEF-baseline_rules.xml`). Na Rodada 2b, `100551` gerou `10`× `C$`, `5`× `ADMIN$` e **`0`× `IPC$`**.
+
+### Regra de firewall SMB (`FPS-SMB-In-TCP-NoScope`) vinha desabilitada no perfil `Domain` da `WIN11-CLI01`
+- **Sintoma / Pré-voo:** `Get-NetFirewallRule -Name "FPS-SMB-In-TCP*"` mostrou todas as 3 regras (`FPS-SMB-In-TCP-V2`, `FPS-SMB-In-TCP` e `FPS-SMB-In-TCP-NoScope`) com `Enabled: False`.
+- **Solução:** habilitar exclusivamente `FPS-SMB-In-TCP-NoScope` (perfil `Domain`) para simular estação administrada via SMB no domínio sem expor perfis `Private`/`Public`.
+
+### `elevatedToken = %%1842` apareceu em logons NTLM tanto administrativos quanto comuns
+- **Observação com evidência:** no Event ID `4624` (`LogonType 3`, `NtLmSsp`), `elevatedToken` retornou `%%1842` (*Yes*) tanto na `WIN11-CLI01` (`bruno.costa` Admin local) quanto no `DC01` (`bruno.costa` usuário comum), pois `%%1842` indica apenas ausência de *split token* UAC.
+- **Lição:** nunca assumir semântica de campo do Windows sem checar contra o evento real; o privilégio administrativo efetivo foi confirmado via `Event ID 4672` (`67028`) e sucesso/falha em `Event ID 5140`.
