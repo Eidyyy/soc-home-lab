@@ -39,7 +39,7 @@ Rede virtual isolada (`VMnet2`, `10.10.10.0/24`) no VMware Workstation, sem aces
 - [x] **Fase 0:** estrutura do repositório, documentação base e topologia
 - [x] **Fase 1:** infraestrutura base — [`docs/fase-1-ad-dns-dhcp.md`](docs/fase-1-ad-dns-dhcp.md) (`DC01` com AD DS, DNS, DHCP, OUs, AGDLP, usuários, GPOs e `WIN11-CLI01` no domínio)
 - [x] **Fase 2:** SIEM e telemetria — [`docs/fase-2-siem-wazuh-sysmon.md`](docs/fase-2-siem-wazuh-sysmon.md) (`SIEM01` com Wazuh `4.14.10`, agentes, Sysmon e validação da auditoria)
-- [ ] **Fase 3:** simulação de ataques e relatórios de incidente *(em andamento: **Cenário 01 `T1046`**, **Cenário 02 `T1110`**, **Cenário 03 `T1558.003`**, **Cenário 04 `T1550.002` / `T1021.002`** e **Cenário 05 `T1053.005`** concluídos; próximos: `T1547.001` persistência por chave Run, `T1003.001`, `T1048`)*
+- [ ] **Fase 3:** simulação de ataques e relatórios de incidente *(em andamento: **Cenário 01 `T1046`**, **Cenário 02 `T1110`**, **Cenário 03 `T1558.003`**, **Cenário 04 `T1550.002` / `T1021.002`** e **Cenário 05 `T1053.005`** concluídos; próximo: **Cenário 06 `T1048`** exfiltração simples)*
 - [ ] **Fase 4:** tuning de regras customizadas e redução de falsos positivos (`SilentCleanup`, `powershell.exe` `__PSScriptPolicyTest_*.ps1` `92213`, `MpCmdRun.exe` `92217`, duplicidade da `100510`, `ET INFO Spotify P2P Client`, SSH administrativo do host `10.10.10.1`)
 - [ ] **Fase 5:** evolução (dashboards/relatórios e automação do lab)
 
@@ -52,9 +52,7 @@ Rede virtual isolada (`VMnet2`, `10.10.10.0/24`) no VMware Workstation, sem aces
 | 03 | Kerberoasting (`svc.backup`) | `T1558.003` | Windows `4769` (`0x17` RC4) + `100540`/`100541` · Suricata `ldap`/`krb5` (`KRB_TGS_REP`) | **Concluído** | [Relatório 03](scenarios/03-t1558-003-kerberoasting.md) |
 | 04 | Pass-the-Hash e movimentação lateral | `T1550.002` / `T1021.002` | Windows `4624` (tipo 3, NTLM), `5140` (`ADMIN$`/`C$`), `7045` (`LocalSystem`) + `100550`–`100553` · Sysmon `1`/`11` · Suricata `smb`/`ET INFO NTLM` | **Concluído** | [Relatório 04](scenarios/04-t1550-002-pass-the-hash.md) |
 | 05 | Persistência e execução por tarefa agendada | `T1053.005` | Windows `4698`/`4699`, `TaskScheduler/Operational` XPath (`106`/`140`/`141`/`142`), Sysmon `1` (`schtasks.exe`) + `100560`–`100564` · correlação `100550`/`100551` + Suricata `ET INFO NTLM` | **Concluído** | [Relatório 05](scenarios/05-t1053-005-scheduled-task.md) |
-| 06 | Persistência por chave Run | `T1547.001` | Sysmon `13` | Planejado | — |
-| 07 | Dump de credenciais (LSASS) | `T1003.001` | Sysmon `10` | Planejado | — |
-| 08 | Exfiltração simples | `T1048` | Suricata / Sysmon `3` | Planejado | — |
+| 06 | Exfiltração simples | `T1048` | Suricata / Sysmon `3` | Planejado | — |
 
 Cada cenário concluído segue o [modelo de relatório de incidente](scenarios/_template-relatorio-incidente.md).
 
