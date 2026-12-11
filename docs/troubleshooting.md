@@ -174,3 +174,27 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
 ### `elevatedToken = %%1842` apareceu em logons NTLM tanto administrativos quanto comuns
 - **Observação com evidência:** no Event ID `4624` (`LogonType 3`, `NtLmSsp`), `elevatedToken` retornou `%%1842` (*Yes*) tanto na `WIN11-CLI01` (`bruno.costa` Admin local) quanto no `DC01` (`bruno.costa` usuário comum), pois `%%1842` indica apenas ausência de *split token* UAC.
 - **Lição:** nunca assumir semântica de campo do Windows sem checar contra o evento real; o privilégio administrativo efetivo foi confirmado via `Event ID 4672` (`67028`) e sucesso/falha em `Event ID 5140`.
+
+---
+
+## 8. Tarefas agendadas, coleta XPath e ruleset nativo (Cenário `T1053.005`)
+
+### Persistência local via `schtasks.exe` e `Register-ScheduledTask` gerou `0` alertas no baseline
+- **Sintoma:** na Rodada 1, tanto `schtasks /create` (`SOCLab-Task-CLI`) quanto PowerShell `Register-ScheduledTask` (`SOCLab-Task-PS`) foram executados com sucesso na `WIN11-CLI01` sem gerar **nenhum** alerta no `alerts.json`, embora o Windows registrasse `106` em `TaskScheduler/Operational` e `Event ID 1` no Sysmon.
+- **Causas comprovadas:** *(i)* `Other Object Access Events` (`{0CCE9227-69AE-11D9-BED3-505054503030}`) estava em `Sem Auditoria` (impedindo `4698`/`4699`/`4702`); *(ii)* `Microsoft-Windows-TaskScheduler/Operational` (`15.786` eventos) não constava no `ossec.conf`; e *(iii)* o ruleset padrão do Wazuh `4.14.10` não possui regra promovendo `schtasks.exe` no Sysmon nem `4699`/`4702` no log *Security*.
+- **Solução:** habilitar `Audit Other Object Access Events` (Success and Failure) na seção *Advanced Audit Policy* da `GPO-SOC-Auditoria-Avancada`, adicionar coleta filtrada por XPath (`EventID=106 or EventID=140 or EventID=141 or EventID=142`) em `ossec.conf` e criar as regras de análise heurística `100560`–`100564` (`t1053_scheduled_task_rules.xml`).
+
+### Regras nativas `67014` (`106`) e `67015` (`141`) exibiam descrição vazia `"Task Scheduler: ."`
+- **Sintoma:** após habilitar a coleta do canal `Microsoft-Windows-TaskScheduler/Operational`, os alertas nativos `67014` e `67015` (nível `3`, em `0955-WEF-baseline_rules.xml`) chegaram ao SIEM com a descrição literal `"Task Scheduler: ."`.
+- **Diagnóstico com evidência:** a inspeção do JSON em `alerts.json` mostrou que o campo `win.eventdata.message` (referenciado pela regra nativa) não existe nesses eventos — o texto fica em `win.system.message`, enquanto os campos estruturados são `taskName` + `userContext` no Event ID `106` e `taskName` + `userName` no Event ID `141`.
+- **Solução:** ancorar as regras de alta severidade (`100560`, `100561`, `100563`, `100564`) nos eventos `4698`/`4699` (com `taskContent` XML completo e descrições enriquecidas), mantendo `TaskScheduler/Operational` filtrado via XPath como telemetria complementar de defesa em profundidade.
+
+### `rpcCallClientLocality` retornou `"0"` mesmo na criação remota de tarefa via `impacket-atexec`
+- **Sintoma / Achado empírico:** ao inspecionar o JSON real do `Event ID 4698` e `4699` gerado pelo `impacket-atexec` vindo do `KALI01` (`10.10.10.66`, tarefa `\AEjONKVI`), o campo `win.eventdata.rpcCallClientLocality` veio `"0"` — idêntico às criações locais via `schtasks.exe` e PowerShell.
+- **Causa:** o `atexec` comunica-se via named pipe SMB `\pipe\atsvc`, fazendo a chamada RPC ser despachada localmente pelo serviço no endpoint alvo.
+- **Solução:** não filtrar execução remota por `rpcCallClientLocality != 0`; utilizar a correlação comportamental `100564` (criação `4698` + exclusão `4699` da mesma `taskName` em `< 60 s`), que disparou nível `12` com precisão (`28,7 ms` entre criação e exclusão) e `0` falsos positivos nas exclusões pós-`60 s`.
+
+### `tail -n 80 /var/ossec/logs/alerts/alerts.json` ocultou eventos de teste logo após reiniciar o agente Windows
+- **Sintoma:** imediatamente após reiniciar o `WazuhSvc` na `WIN11-CLI01` e executar o micro-teste `SOCLab-Calib` (`14:38:18`), um `tail -n 80` no `alerts.json` não exibiu os alertas `60228`/`67014`/`67015`.
+- **Causa:** com `<scan_on_start>yes</scan_on_start>` no módulo SCA do agente, o reinício disparou uma rajada imediata de mais de 80 eventos `67027` (`4688`) e `92205`/`92066` nos segundos seguintes, empurrando os alertas das `14:38:18` para além das últimas 80 linhas.
+- **Solução:** sempre filtrar `alerts.json` por janela de timestamp (`grep -E "AAAA-MM-DDTHH:MM"`) em vez de depender de `tail -n` fixo após reinicializações de agente.

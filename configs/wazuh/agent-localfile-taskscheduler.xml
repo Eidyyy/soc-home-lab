@@ -1,0 +1,9 @@
+<!-- Colar dentro de <ossec_config> no ossec.conf do agente (DC01 e WIN11-CLI01), antes de </ossec_config>.
+     Arquivo do agente: C:\Program Files (x86)\ossec-agent\ossec.conf
+     Filtro XPath coleta apenas eventos de ciclo de vida (106 registro, 140 atualização, 141 exclusão, 142 desabilitação),
+     evitando ruído dos eventos rotineiros de execução (100/102/107/200/201). -->
+<localfile>
+  <location>Microsoft-Windows-TaskScheduler/Operational</location>
+  <log_format>eventchannel</log_format>
+  <query>Event/System[EventID=106 or EventID=140 or EventID=141 or EventID=142]</query>
+</localfile>

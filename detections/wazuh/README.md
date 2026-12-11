@@ -1,4 +1,4 @@
-# Detecções customizadas no Wazuh (`T1046`, `T1110`, `T1558.003` e `T1550.002` / `T1021.002`)
+# Detecções customizadas no Wazuh (`T1046`, `T1110`, `T1558.003`, `T1550.002` / `T1021.002` e `T1053.005`)
 
 Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurística** nos cenários da Fase 3:
 1. **Cenário 01 (`T1046` — Varredura de rede e serviços):**
@@ -12,6 +12,8 @@ Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurí
    - **Controlador de domínio (`DC01`, Event ID `4769`):** regras heurísticas `100540` (nível `10`, TGS com criptografia RC4 `0x17` contra conta de serviço) e `100541` (nível `12`, correlação de `3+` requisições em `120 s`), herdando de `60106, 92651` para contornar o silenciamento nativo da `92651` (`level="0"`).
 4. **Cenário 04 (`T1550.002` / `T1021.002` — Pass-the-Hash e movimentação lateral SMB):**
    - **Endpoints Windows (`WIN11-CLI01` e `DC01`, Event IDs `4624`, `5140`, `7045`):** regras heurísticas `100550` (nível `8`, logon de rede NTLM de conta de usuário real), `100551` (nível `10`, acesso remoto a `ADMIN$`/`C$`), `100552` (nível `12`, criação de serviço suspeito para execução remota lateral) e `100553` (nível `12`, correlação de `3+` logons remotos NTLM em `180 s`).
+5. **Cenário 05 (`T1053.005` — Persistência e execução via tarefa agendada):**
+   - **Endpoints Windows (`WIN11-CLI01` e `DC01`, Event IDs `4698`, `4699`, `TaskScheduler/Operational` `106`/`140`/`141`/`142` e Sysmon `1`):** regras heurísticas `100560` (nível `8`, criação fora da árvore Microsoft), `100561` (nível `10`, `taskContent` com interpretador/LOLBin ou caminho suspeito), `100562` (nível `8`, `schtasks.exe /create` ou `/change` no Sysmon), `100563` (nível `8`, exclusão `4699` fora da árvore Microsoft) e `100564` (nível `12`, correlação de tarefa efêmera criada e excluída em `< 60 s`).
 
 ---
 
@@ -21,11 +23,13 @@ Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurí
 |---|---|---|
 | [`../../configs/wazuh/agent-localfile-pfirewall.xml`](../../configs/wazuh/agent-localfile-pfirewall.xml) | `C:\Program Files (x86)\ossec-agent\ossec.conf` (`DC01` e `WIN11-CLI01`) | Instrui o agente Windows a coletar o `pfirewall.log` (`syslog`) |
 | [`../../configs/wazuh/agent-localfile-suricata.xml`](../../configs/wazuh/agent-localfile-suricata.xml) | `/var/ossec/etc/ossec.conf` (`WEB01`) | Instrui o agente Linux a coletar `/var/log/suricata/eve.json` (`json`) |
+| [`../../configs/wazuh/agent-localfile-taskscheduler.xml`](../../configs/wazuh/agent-localfile-taskscheduler.xml) | `C:\Program Files (x86)\ossec-agent\ossec.conf` (`DC01` e `WIN11-CLI01`) | Coleta filtrada por XPath de `Microsoft-Windows-TaskScheduler/Operational` (`106`, `140`, `141`, `142`) |
 | [`windows-firewall_rules.xml`](windows-firewall_rules.xml) | `/var/ossec/etc/rules/windows-firewall_rules.xml` (`SIEM01`) | Regra heurística `100510` (nível 10, MITRE `T1046`) sobre regra nativa `4101` |
 | [`suricata_custom_rules.xml`](suricata_custom_rules.xml) | `/var/ossec/etc/rules/suricata_custom_rules.xml` (`SIEM01`) | Regras `100519` (nível 5, `ET SCAN`), `100520` (nível 10, `T1046`) e **`100521`** (nível 8, `T1110`/`T1110.001`) sobre regra nativa `86601` |
 | [`t1110_brute_force_rules.xml`](t1110_brute_force_rules.xml) | `/var/ossec/etc/rules/t1110_brute_force_rules.xml` (`SIEM01`) | Regras **`100530`** (nível 8, OpenSSH `9.8+` `PerSourcePenalties`) e **`100531`** (nível 10, análise heurística de *Password Spraying* Windows `T1110.003`) |
 | [`t1558_kerberoasting_rules.xml`](t1558_kerberoasting_rules.xml) | `/var/ossec/etc/rules/t1558_kerberoasting_rules.xml` (`SIEM01`) | Regras **`100540`** (nível 10, TGS RC4 `0x17` contra conta de serviço) e **`100541`** (nível 12, correlação `3+` em `120 s`), MITRE `T1558`/`T1558.003` |
 | [`t1550_pth_lateral_rules.xml`](t1550_pth_lateral_rules.xml) | `/var/ossec/etc/rules/t1550_pth_lateral_rules.xml` (`SIEM01`) | Regras **`100550`** (nível 8, logon NTLM tipo 3), **`100551`** (nível 10, acesso remoto `ADMIN$`/`C$`), **`100552`** (nível 12, serviço lateral `7045`) e **`100553`** (nível 12, correlação `3+` em `180 s`), MITRE `T1550.002`/`T1021.002`/`T1569.002` |
+| [`t1053_scheduled_task_rules.xml`](t1053_scheduled_task_rules.xml) | `/var/ossec/etc/rules/t1053_scheduled_task_rules.xml` (`SIEM01`) | Regras **`100560`** (nível 8, `4698` não nativa), **`100561`** (nível 10, `taskContent` suspeito), **`100562`** (nível 8, Sysmon `schtasks.exe`), **`100563`** (nível 8, exclusão `4699`) e **`100564`** (nível 12, tarefa efêmera `< 60 s`), MITRE `T1053.005`/`T1059`/`T1021`/`T1070` |
 | [`amostra-pfirewall.log`](amostra-pfirewall.log) | Uso local no `wazuh-logtest` (`SIEM01`) | Linhas de teste para validar decoder `windows-firewall` e disparo da `100510` |
 | [`amostra-suricata-eve.json`](amostra-suricata-eve.json) | Uso local no `wazuh-logtest` (`SIEM01`) | 3 alertas reais `ET SCAN` para validar disparo de `100519` e `100520` |
 | [`amostra-suricata-t1110.json`](amostra-suricata-t1110.json) | Uso local no `wazuh-logtest` (`SIEM01`) | Alerta real `sid:2006546` (`Likely BruteForce Attack`) para validar `100521` |
@@ -107,19 +111,34 @@ Na `GPO-SOC-Auditoria-Avancada`, configurar explicitamente **ambas** as subcateg
 
 ---
 
-## 6. Instalação no manager (`SIEM01`)
+## 6. Cenário 05 — Persistência e Execução via Tarefa Agendada (`100560`–`100564`)
+
+### Pré-requisitos de GPO e coleta nos hosts Windows (`DC01` e `WIN11-CLI01`)
+1. Na `GPO-SOC-Auditoria-Avancada`, manter **`Object Access → Audit Other Object Access Events` (Success and Failure)** dentro de *Advanced Audit Policy Configuration* (junto com `Audit Logon` e `Audit File Share`), gerando os Event IDs `4698` (criação) e `4699` (exclusão).
+2. Adicionar o bloco `<localfile>` de [`configs/wazuh/agent-localfile-taskscheduler.xml`](../../configs/wazuh/agent-localfile-taskscheduler.xml) em `C:\Program Files (x86)\ossec-agent\ossec.conf` para coletar `Microsoft-Windows-TaskScheduler/Operational` com filtro XPath restrito a `EventID=106 or EventID=140 or EventID=141 or EventID=142`, evitando ingestão de milhares de eventos rotineiros (`100`/`102`/`200`/`201`), e reiniciar o `WazuhSvc`.
+
+### Regras em `t1053_scheduled_task_rules.xml`
+- **`100560` (nível `8`, `T1053`/`T1053.005`):** filha da `60228` (`Event ID 4698`), exclui a árvore nativa `(?i)^\\+Microsoft\\+(Windows|Edge|Office)\\+` (evitando FPs em tarefas legítimas como `SilentCleanup`), enriquece a descrição com autor e `taskName` e adiciona o grupo `t1053_task_created`.
+- **`100561` (nível `10`, `T1053`/`T1053.005`/`T1059`):** especializa `100560` quando `win.eventdata.taskContent` invoca interpretadores/LOLBins (`cmd.exe`, `powershell`, `pwsh`, `wscript`, `cscript`, `mshta`, `rundll32`, `regsvr32`, `certutil`) ou caminhos suspeitos (`\Temp\`, `\Users\Public\`, `\AppData\`, `ADMIN$`). Cobre igualmente `schtasks.exe`, PowerShell `Register-ScheduledTask` e RPC remoto (`impacket-atexec`).
+- **`100562` (nível `8`, `T1053`/`T1053.005`):** filha de `sysmon_event1`, detecta `schtasks.exe` com `/create` ou `/change` (`-create`/`-change`), fechando a ausência de regras nativas para `schtasks.exe` no Wazuh `4.14.10`.
+- **`100563` (nível `8`, `T1053`/`T1053.005`/`T1070`):** filha da `60103`, captura `Event ID 4699` (exclusão fora da árvore nativa Microsoft), fechando a lacuna onde `4699` morria silenciosamente em nível `0`.
+- **`100564` (nível `12`, `T1053`/`T1053.005`/`T1021`/`T1070`, `timeframe="60"`):** correlação heurística sobre `100563` com `<if_matched_group>t1053_task_created</if_matched_group>` e `<same_field>win.eventdata.taskName</same_field>`, escalando quando a mesma tarefa é criada (`4698`) e excluída (`4699`) em menos de `60 s` (assinatura comportamental de `atexec`, sem depender de `rpcCallClientLocality`, que retornou `"0"` mesmo na execução remota).
+
+---
+
+## 7. Instalação no manager (`SIEM01`)
 
 ```bash
-sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml t1558_kerberoasting_rules.xml t1550_pth_lateral_rules.xml /var/ossec/etc/rules/
-sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml
-sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml
+sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml t1558_kerberoasting_rules.xml t1550_pth_lateral_rules.xml t1053_scheduled_task_rules.xml /var/ossec/etc/rules/
+sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml
+sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml
 sudo /var/ossec/bin/wazuh-analysisd -t
 sudo systemctl restart wazuh-manager
 ```
 
 ---
 
-## 7. Validação no `wazuh-logtest` e ao vivo
+## 8. Validação no `wazuh-logtest` e ao vivo
 
 ### Testando a regra `100510` (`pfirewall.log`)
 ```bash
@@ -148,9 +167,12 @@ sudo /var/ossec/bin/wazuh-logtest < amostra-openssh-penalty.log
 ### Validando `100550`–`100553` (`T1550.002` / `T1021.002`)
 - **`100550`–`100553`** (`windows_eventchannel`): validadas ao vivo na Rodada 2b (`WIN11-CLI01` e `DC01`, conta `SOCLAB\bruno.costa` a partir de `10.10.10.66`), gerando `3` × `100550` (nível `8`, latência `922–1.028 ms`, ignorando `LOGON ANÔNIMO`), `15` × `100551` (nível `10`, `10`× `C$` + `5`× `ADMIN$`, **`0`× `IPC$`**), `3` × `100552` (nível `12`, serviço `SRJiQsHJ`, latência `959–988 ms`) e `1` × `100553` (nível `12`, correlação `3+` logons NTLM em `180 s`, latência `1.044 ms`), com **`0` falsos positivos**.
 
+### Validando `100560`–`100564` (`T1053.005`)
+- **`100560`–`100564`** (`windows_eventchannel`): validadas ao vivo na Rodada 2 (`WIN11-CLI01`, `2026-12-10`), gerando `1` × `100560` (nível `8`, `SOCLab-Task-Benign`, `1.002 ms`), `3` × `100561` (nível `10`, `SOCLab-Task-CLI` em `1.007 ms`, `SOCLab-Task-PS` via PowerShell em `1.090 ms` e `\AEjONKVI` remota via `impacket-atexec` em `1.056 ms`), `2` × `100562` (nível `8`, Sysmon `schtasks.exe /create` em `1.075–1.206 ms`, `0`× no PowerShell), `1` × `100564` (nível `12`, tarefa efêmera `\AEjONKVI` criada e excluída em `28,7 ms` no Windows, alerta em `1.075 ms`) e `3` × `100563` (nível `8`, limpeza pós-`60 s` com `0`× `100564`), totalizando **`0` falsos positivos**.
+
 ---
 
-## 8. Notas de calibração e tuning (Fase 4)
+## 9. Notas de calibração e tuning (Fase 4)
 
 - **`100510` (`pfirewall.log`):** o limiar baixo (`frequency="3"`, `timeframe="120"`) foi necessário porque o firewall do Windows registrou apenas `8` linhas `DROP` no `DC01` e `18` no `WIN11-CLI01` frente a ~65 mil portas filtradas; a regra foi mantida sem `ignore="60"` para preservar a duplicata observada no `WIN11-CLI01` como caso de tuning.
 - **`100519`/`100520` (Suricata):** durante a operação do lab foram observados dois ruídos benignos relevantes para tuning na Fase 4:

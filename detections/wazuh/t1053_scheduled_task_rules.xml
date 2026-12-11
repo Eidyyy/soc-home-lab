@@ -1,0 +1,102 @@
+<!--
+  CyberLab - Regras de análise heurística para Persistência e Execução via Tarefa Agendada
+             (MITRE ATT&CK T1053.005 — Scheduled Task/Job: Scheduled Task)
+
+  Contexto descoberto no Cenário 05 (Rodada 1 — baseline e calibração, Wazuh 4.14.10):
+  1. Event ID 4698 / 4699 (Security — Audit Other Object Access Events):
+     - No baseline, a subcategoria "Other Object Access Events" estava desabilitada na GPO,
+       deixando a criação (4698) e exclusão (4699) completamente invisíveis.
+     - Após habilitar na GPO-SOC-Auditoria-Avancada, o Wazuh alerta 4698 apenas na regra
+       nativa 60228 (nível 4 genérico, sem nome da tarefa, autor nem conteúdo) e não possui
+       regra nativa para 4699 (exclusão) nem 4702 (atualização), que caem em 60103 (nível 0).
+  2. Canal Microsoft-Windows-TaskScheduler/Operational (Event IDs 106/140/141/142):
+     - Não vinha configurado no ossec.conf dos agentes Windows.
+     - Mesmo após coletado com filtro XPath, as regras nativas 67014 (106) e 67015 (141)
+       disparam apenas em nível 3 com descrição vazia ("Task Scheduler: .") porque referenciam
+       $(win.eventdata.message), campo inexistente nesses eventos.
+  3. Sysmon Event ID 1 (schtasks.exe):
+     - O ruleset padrão do Wazuh 4.14.10 não possui regra nativa para criação/alteração de
+       tarefas via schtasks.exe, deixando a execução no grupo sysmon_event1 (nível 0).
+
+  Regras:
+  - 100560 (nível 8):  Criação de tarefa agendada fora da árvore nativa da Microsoft (4698).
+  - 100561 (nível 10): Criação de tarefa agendada (4698) com interpretador/LOLBin ou caminho
+                       suspeito em taskContent (cobre schtasks, PowerShell e RPC remoto).
+  - 100562 (nível 8):  Criação/alteração explícita via schtasks.exe (Sysmon Event ID 1).
+  - 100563 (nível 8):  Exclusão de tarefa agendada fora da árvore nativa da Microsoft (4699).
+  - 100564 (nível 12): Correlação heurística de tarefa efêmera — mesma tarefa criada (4698) e
+                       excluída (4699) em até 60 segundos (padrão típico de impacket-atexec).
+
+  Instalar no manager (SIEM01) em: /var/ossec/etc/rules/t1053_scheduled_task_rules.xml
+-->
+<group name="windows,windows_security,sysmon,persistence,scheduled_task,">
+
+  <!-- 100560: Criação de tarefa agendada fora da árvore nativa da Microsoft (Event ID 4698) -->
+  <rule id="100560" level="8">
+    <if_sid>60228</if_sid>
+    <field name="win.system.eventID">^4698$</field>
+    <field name="win.eventdata.taskName" type="pcre2" negate="yes">(?i)^\\+Microsoft\\+(Windows|Edge|Office)\\+</field>
+    <description>Persistência por tarefa agendada (análise heurística): $(win.eventdata.subjectDomainName)\$(win.eventdata.subjectUserName) criou a tarefa $(win.eventdata.taskName) (Event ID 4698).</description>
+    <mitre>
+      <id>T1053</id>
+      <id>T1053.005</id>
+    </mitre>
+    <group>t1053_task_created,persistence,attack,</group>
+  </rule>
+
+  <!-- 100561: Especialização da 100560 quando taskContent invoca interpretador/LOLBin ou caminho suspeito -->
+  <rule id="100561" level="10">
+    <if_sid>100560</if_sid>
+    <field name="win.eventdata.taskContent" type="pcre2">(?i)(cmd\.exe|\bcmd\s+/|powershell(\.exe)?|pwsh(\.exe)?|wscript(\.exe)?|cscript(\.exe)?|mshta(\.exe)?|rundll32(\.exe)?|regsvr32(\.exe)?|certutil(\.exe)?|\\+Temp\\+|\\+Users\\+Public\\+|\\+AppData\\+|ADMIN\$)</field>
+    <description>Tarefa agendada suspeita com interpretador ou caminho anômalo (análise heurística): $(win.eventdata.subjectDomainName)\$(win.eventdata.subjectUserName) criou $(win.eventdata.taskName) (Event ID 4698).</description>
+    <mitre>
+      <id>T1053</id>
+      <id>T1053.005</id>
+      <id>T1059</id>
+    </mitre>
+    <group>t1053_task_created,persistence,execution,attack,</group>
+  </rule>
+
+  <!-- 100562: Criação ou alteração de tarefa agendada via schtasks.exe (Sysmon Event ID 1) -->
+  <rule id="100562" level="8">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\schtasks\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(\s|^)[/-](create|change)(\s|$)</field>
+    <description>Criação ou alteração de tarefa agendada via schtasks.exe (análise heurística — Sysmon): $(win.eventdata.user) executou $(win.eventdata.commandLine).</description>
+    <mitre>
+      <id>T1053</id>
+      <id>T1053.005</id>
+    </mitre>
+    <group>persistence,scheduled_task,attack,</group>
+  </rule>
+
+  <!-- 100563: Exclusão de tarefa agendada fora da árvore nativa da Microsoft (Event ID 4699) -->
+  <rule id="100563" level="8">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4699$</field>
+    <field name="win.eventdata.taskName" type="pcre2" negate="yes">(?i)^\\+Microsoft\\+(Windows|Edge|Office)\\+</field>
+    <description>Exclusão de tarefa agendada não nativa (análise heurística): $(win.eventdata.subjectDomainName)\$(win.eventdata.subjectUserName) excluiu a tarefa $(win.eventdata.taskName) (Event ID 4699).</description>
+    <mitre>
+      <id>T1053</id>
+      <id>T1053.005</id>
+      <id>T1070</id>
+    </mitre>
+    <group>defense_evasion,scheduled_task,attack,</group>
+  </rule>
+
+  <!-- 100564: Correlação heurística — tarefa efêmera criada (4698) e excluída (4699) em até 60 s -->
+  <rule id="100564" level="12" timeframe="60">
+    <if_sid>100563</if_sid>
+    <if_matched_group>t1053_task_created</if_matched_group>
+    <same_field>win.eventdata.taskName</same_field>
+    <description>Execução via tarefa agendada efêmera (análise heurística): $(win.eventdata.subjectDomainName)\$(win.eventdata.subjectUserName) criou e excluiu a tarefa $(win.eventdata.taskName) em menos de 60 segundos (padrão típico de atexec).</description>
+    <mitre>
+      <id>T1053</id>
+      <id>T1053.005</id>
+      <id>T1021</id>
+      <id>T1070</id>
+    </mitre>
+    <group>lateral_movement,execution,defense_evasion,attack,</group>
+  </rule>
+
+</group>
