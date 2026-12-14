@@ -26,7 +26,8 @@ Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurí
 | [`../../configs/wazuh/agent-localfile-pfirewall.xml`](../../configs/wazuh/agent-localfile-pfirewall.xml) | `C:\Program Files (x86)\ossec-agent\ossec.conf` (`DC01` e `WIN11-CLI01`) | Instrui o agente Windows a coletar o `pfirewall.log` (`syslog`) |
 | [`../../configs/wazuh/agent-localfile-suricata.xml`](../../configs/wazuh/agent-localfile-suricata.xml) | `/var/ossec/etc/ossec.conf` (`WEB01`) | Instrui o agente Linux a coletar `/var/log/suricata/eve.json` (`json`) |
 | [`../../configs/wazuh/agent-localfile-taskscheduler.xml`](../../configs/wazuh/agent-localfile-taskscheduler.xml) | `C:\Program Files (x86)\ossec-agent\ossec.conf` (`DC01` e `WIN11-CLI01`) | Coleta filtrada por XPath de `Microsoft-Windows-TaskScheduler/Operational` (`106`, `140`, `141`, `142`) |
-| [`windows-firewall_rules.xml`](windows-firewall_rules.xml) | `/var/ossec/etc/rules/windows-firewall_rules.xml` (`SIEM01`) | Regra heurística `100510` (nível 10, MITRE `T1046`) sobre regra nativa `4101` |
+| [`windows-firewall_rules.xml`](windows-firewall_rules.xml) | `/var/ossec/etc/rules/windows-firewall_rules.xml` (`SIEM01`) | Regras `100509` (`DROP TCP`, `no_log`) e `100510` (nível 10, `T1046`, `ignore="60"`) sobre regra nativa `4101` |
+| [`tuning_fp_rules.xml`](tuning_fp_rules.xml) | `/var/ossec/etc/rules/tuning_fp_rules.xml` (`SIEM01`) | Regras cirúrgicas **`100580`–`100587`** (`level="0"`) para supressão de FPs da Fase 4 (`-45,5%` nos alertas nível >= 6) |
 | [`suricata_custom_rules.xml`](suricata_custom_rules.xml) | `/var/ossec/etc/rules/suricata_custom_rules.xml` (`SIEM01`) | Regras `100519` (nível 5, `ET SCAN`), `100520` (nível 10, `T1046`) e **`100521`** (nível 8, `T1110`/`T1110.001`) sobre regra nativa `86601` |
 | [`t1110_brute_force_rules.xml`](t1110_brute_force_rules.xml) | `/var/ossec/etc/rules/t1110_brute_force_rules.xml` (`SIEM01`) | Regras **`100530`** (nível 8, OpenSSH `9.8+` `PerSourcePenalties`) e **`100531`** (nível 10, análise heurística de *Password Spraying* Windows `T1110.003`) |
 | [`t1558_kerberoasting_rules.xml`](t1558_kerberoasting_rules.xml) | `/var/ossec/etc/rules/t1558_kerberoasting_rules.xml` (`SIEM01`) | Regras **`100540`** (nível 10, TGS RC4 `0x17` contra conta de serviço) e **`100541`** (nível 12, correlação `3+` em `120 s`), MITRE `T1558`/`T1558.003` |
@@ -146,9 +147,9 @@ No ruleset padrão do Wazuh `4.14.10`, conexões TCP de `powershell.exe` no Sysm
 ## 8. Instalação no manager (`SIEM01`)
 
 ```bash
-sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml t1558_kerberoasting_rules.xml t1550_pth_lateral_rules.xml t1053_scheduled_task_rules.xml t1048_exfiltration_rules.xml /var/ossec/etc/rules/
-sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml /var/ossec/etc/rules/t1048_exfiltration_rules.xml
-sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml /var/ossec/etc/rules/t1048_exfiltration_rules.xml
+sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml t1558_kerberoasting_rules.xml t1550_pth_lateral_rules.xml t1053_scheduled_task_rules.xml t1048_exfiltration_rules.xml tuning_fp_rules.xml /var/ossec/etc/rules/
+sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml /var/ossec/etc/rules/t1048_exfiltration_rules.xml /var/ossec/etc/rules/tuning_fp_rules.xml
+sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml /var/ossec/etc/rules/t1048_exfiltration_rules.xml /var/ossec/etc/rules/tuning_fp_rules.xml
 sudo /var/ossec/bin/wazuh-analysisd -t
 sudo systemctl restart wazuh-manager
 ```
@@ -192,12 +193,18 @@ sudo /var/ossec/bin/wazuh-logtest < amostra-openssh-penalty.log
 
 ---
 
-## 10. Notas de calibração e tuning (Fase 4)
+## 10. Tuning e redução de falsos positivos (Fase 4 — Concluída)
 
-- **`100510` (`pfirewall.log`):** o limiar baixo (`frequency="3"`, `timeframe="120"`) foi necessário porque o firewall do Windows registrou apenas `8` linhas `DROP` no `DC01` e `18` no `WIN11-CLI01` frente a ~65 mil portas filtradas; a regra foi mantida sem `ignore="60"` para preservar a duplicata observada no `WIN11-CLI01` como caso de tuning.
-- **`100519`/`100520` (Suricata):** durante a operação do lab foram observados dois ruídos benignos relevantes para tuning na Fase 4:
-  1. `ET INFO Spotify P2P Client` (`sid: 2027397`): broadcast do host Windows (`10.10.10.1 → 10.10.10.255:57621`).
-  2. `ET SCAN Potential SSH Scan` (`100519`): acesso SSH administrativo do host (`10.10.10.1 → 10.10.10.66:22`).
-- **Sysmon Windows (`92213`/`92217`) observados no Cenário 02 (`DC01`):**
-  1. `92213` (nível `15`): `powershell.exe` criando `__PSScriptPolicyTest_*.ps1` em `AppData\Local\Temp` (checagem nativa de AppLocker/WDAC) e `cleanmgr.exe` (`SilentCleanup`) extraindo DLLs do DISM.
-  2. `92217` (nível `6`): `MpCmdRun.exe` (Windows Defender) gravando `mpam-*.exe` em `Temp`.
+Todos os casos catalogados nas Fases 2–3, somados aos FPs descobertos no levantamento histórico completo de `33.565` alertas no `SIEM01`, foram tratados de forma cirúrgica (sem desabilitar regras pai) e validados no `wazuh-logtest` e ao vivo (ver relatório completo em [`docs/fase-4-tuning-fp.md`](../../docs/fase-4-tuning-fp.md)):
+
+- **`100509` + `100510` (`windows-firewall_rules.xml`):** adicionada a regra intermediária `100509` (`level="5"`, `<options>no_log</options>`, `<protocol>TCP</protocol>`) e `ignore="60"` na `100510`, eliminando `29/29` FPs `UDP` vindos do `DC01` (`80,6%` dos disparos históricos da regra) e segurando alertas duplicados na mesma janela de varredura.
+- **`100580`–`100587` (`tuning_fp_rules.xml`, todas `level="0"`):**
+  - `100580` (`86601`): `ET INFO Spotify P2P Client` (`sid:2027397`, `10.10.10.1 → 10.10.10.255:57621` — `112` FPs).
+  - `100581` (`100519`): `ET SCAN Potential SSH Scan` (`sid:2001219`/`2003068`, `10.10.10.1 → :22` — `11` FPs; `10.10.10.66` segue alertando).
+  - `100582` (`92201, 92205, 92213`): `powershell.exe` criando `__PSScriptPolicyTest_*.ps1` (`752` FPs níveis `9` e `15`; outros `.ps1` seguem alertando nível `15`).
+  - `100583` (`92213`): `cleanmgr.exe` (`SilentCleanup`) extraindo `.dll` do DISM em `AppData\Local\Temp\<GUID>\` (`270` FPs nível `15`).
+  - `100584` (`92217`): `MpCmdRun.exe` gravando `mpam-*.exe`/`UpdatePlatform.exe` (`261` FPs nível `6`).
+  - `100585` (`92066`): módulo SCA do agente Wazuh (`SysWOW64\powershell.exe → SecEdit.exe /export /cfg C:\Windows\TEMP[/\](secpol.cfg|secexport)` — `528` FPs nível `4`).
+  - `100586` (`61640`): `svchost.exe → explorer.exe` com `/NoUACCheck` ou `/factory,{<GUID>} -Embedding` (`45` FPs nível `12`).
+  - `100587` (`510`): `rootcheck` acusando os `10` binários Rust `uutils-coreutils` (`/usr/lib/cargo/bin/coreutils/*`) no Ubuntu `26.04` (`1.140` FPs nível `7`).
+- **Resultado consolidado:** redução de **`-45,5%`** nos alertas de nível >= 6 (`5.484 → 2.987`) e **`0` regressões** nos testes ao vivo (`KALI01` `nmap` → `5× 100519 + 1× 100520`; `DC01` `soclab-regressao-fase4.ps1` → `1× 92213` nível `15`).

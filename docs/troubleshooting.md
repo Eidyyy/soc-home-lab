@@ -220,3 +220,29 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
 ### Suricata `8.0.3` grava consultas DNS em `version: 3` (`dns.queries[0].rrname`), deixando `.dns.rrname` vazio
 - **Sintoma:** a consulta inicial no `eve.json` usando `jq` em `.dns.rrname` exibiu `-` para todos os eventos `event_type: "dns"`.
 - **Diagnóstico com evidência:** a inspeção do objeto `.dns` bruto mostrou `"version": 3` com o nome consultado dentro do array **`dns.queries[0].rrname`** (ex.: `01-534f434c...exfil.kali.lab`), enquanto o `jq` atualizado exibiu todos os `6` pares `request`/`response` (`NXDOMAIN`) corretamente.
+
+---
+
+## 10. Tuning e análise de alertas históricos (Fase 4)
+
+### `jq` abortou a leitura de todo o histórico de alertas na linha `1828`
+- **Sintoma:** ao rodar `jq` sobre `/var/ossec/logs/alerts/2026/*/*.json`, o comando retornou `jq: parse error: Invalid literal at line 1828, column 1947` e parou de processar os arquivos seguintes, ocultando mais de 90% dos alertas históricos (incluindo Suricata e cenários de dezembro).
+- **Causa:** 2 linhas truncadas/corrompidas em `2026/Dec/ossec-alerts-01.json` (`1` linha) e `2026/Nov/ossec-alerts-18.json` (`1` linha), típicas de reinicializações durante gravação em disco.
+- **Solução:** usar um script Python lendo linha por linha com `try: json.loads(line)` para pular linhas corrompidas contabilizando-as explicitamente — revelando todos os **`33.565` alertas válidos**.
+
+### `1.140` alertas nível `7` da regra `510` (`rootcheck`: *Trojaned version of file '/bin/ls'*) no Ubuntu `26.04`
+- **Sintoma:** tanto o `SIEM01` (`42 × 20`) quanto a `WEB01` (`15 × 20`) disparavam continuamente a regra nativa `510` acusando versão trojanizada de `ls`, `cat`, `echo`, `env`, `chmod`, `chown`, `chgrp`, `date`, `md5sum` e `uname` em `/bin/` e `/usr/bin/`.
+- **Diagnóstico com evidência:** `ls -la` e `readlink -f` confirmaram que todos os `10` binários são symlinks legítimos para **`/usr/lib/cargo/bin/coreutils/*`** (`uutils-coreutils`, reescrita em Rust adotada pelo Ubuntu `26.04`), cujas strings internas casam com assinaturas antigas de `rootkit_trojans.txt` do Wazuh `4.14.10`.
+- **Solução:** criação da regra cirúrgica `100587` (`level="0"`, `<if_sid>510</if_sid>`) restrita exatamente a esses `10` binários em `/(usr/)?bin/`, mantendo o `rootcheck` ativo para qualquer outro executável ou anomalia real.
+
+### `80,6%` dos disparos da regra customizada `100510` eram falsos positivos `UDP` do próprio `DC01`
+- **Sintoma:** o levantamento histórico mostrou `29` de `36` alertas `100510` (nível `10`) acusando o `DC01` (`10.10.10.10`) como origem de varredura de portas na `WIN11-CLI01`.
+- **Causa:** a `100510` correlacionava qualquer `4101` (`DROP`), somando pacotes `UDP` de broadcast NetBIOS (`10.10.10.255:137/138`) e portas efêmeras `UDP` descartadas pelo firewall.
+- **Solução:** introdução da regra intermediária `100509` (`level="5"`, `<options>no_log</options>`, `<protocol>TCP</protocol>`) alimentando a `100510` (agora com `ignore="60"`), zerando os `29` FPs `UDP` e segurando duplicatas em scans `TCP` reais. Note que regras intermediárias usadas em `<if_matched_sid>` precisam manter `level > 0` com `no_log` (regras `level="0"` não entram no contador de frequência do `analysisd`).
+
+### Variações reais de caminhos Windows descobertas na inspeção dos logs (`ADMINI~1`, falta de barra e `/`)
+- **Observações empíricas no `SIEM01`:**
+  1. `cleanmgr.exe` (`92213`) grava caminhos com nome curto 8.3 (`C:\Users\ADMINI~1\AppData\Local\Temp\<GUID>\*.dll`).
+  2. `MpCmdRun.exe` (`92217`) no Windows 11 cria subpastas sem separador entre o GUID e `MpCommU` (`C:\Windows\SystemTemp\<GUID>MpCommU\mpam-*.exe`).
+  3. O módulo SCA (`92066`) no `DC01` passou `C:\Windows\TEMP/secexport.inf` (barra normal `/`) em `38` de `528` execuções.
+- **Lição:** sempre validar as regex PCRE2 contra os eventos reais armazenados antes de considerar um tuning fechado — foi essa checagem quantitativa que pegou os `38` eventos de `TEMP/secexport` (`490 → 528` = `100%`).

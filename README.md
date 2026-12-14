@@ -2,7 +2,7 @@
 
 Laboratório de Blue Team / SOC montado do zero em VMware Workstation: uma rede corporativa fictícia com Active Directory (`soclab.local`), telemetria centralizada em um SIEM (Wazuh) com sensores de endpoint (Sysmon + Windows Firewall) e rede (Suricata), ataques simulados mapeados no MITRE ATT&CK e a **análise heurística** e investigação de cada cenário, da lacuna de visibilidade à regra customizada e ao relatório de incidente.
 
-> Status: **em andamento** — **Fases 0, 1, 2 e 3 concluídas!** Todos os **6 cenários da Fase 3** (`T1046`, `T1110`, `T1558.003`, `T1550.002` / `T1021.002`, `T1053.005` e `T1048` / `T1048.003`) foram executados, documentados e validados ao vivo com regras customizadas de análise heurística (`100510`, `100519`–`100521`, `100530`–`100531`, `100540`–`100541`, `100550`–`100553`, `100560`–`100564` e `100570`–`100574`). Próxima etapa: **Fase 4 (tuning e redução de falsos positivos)** (veja o [roadmap](#roadmap)).
+> Status: **em andamento** — **Fases 0, 1, 2, 3 e 4 concluídas!** Os **6 cenários da Fase 3** (`T1046`, `T1110`, `T1558.003`, `T1550.002` / `T1021.002`, `T1053.005` e `T1048` / `T1048.003`) foram validados ao vivo com 22 regras customizadas de análise heurística, e a **Fase 4 (tuning e redução de falsos positivos)** aplicou 9 intervenções cirúrgicas (`100509`/`100510` + `100580`–`100587`) reduzindo em **`-45,5%`** os alertas de nível >= 6 (`5.484 → 2.987`) sem perda de detecção em testes de regressão. Próxima etapa: **Fase 5 (evolução — dashboards/relatórios e automação do lab)** (veja o [roadmap](#roadmap)).
 
 ## Objetivos
 
@@ -40,7 +40,7 @@ Rede virtual isolada (`VMnet2`, `10.10.10.0/24`) no VMware Workstation, sem aces
 - [x] **Fase 1:** infraestrutura base — [`docs/fase-1-ad-dns-dhcp.md`](docs/fase-1-ad-dns-dhcp.md) (`DC01` com AD DS, DNS, DHCP, OUs, AGDLP, usuários, GPOs e `WIN11-CLI01` no domínio)
 - [x] **Fase 2:** SIEM e telemetria — [`docs/fase-2-siem-wazuh-sysmon.md`](docs/fase-2-siem-wazuh-sysmon.md) (`SIEM01` com Wazuh `4.14.10`, agentes, Sysmon e validação da auditoria)
 - [x] **Fase 3:** simulação de ataques e relatórios de incidente *(concluída: **Cenários 01 `T1046`**, **02 `T1110`**, **03 `T1558.003`**, **04 `T1550.002` / `T1021.002`**, **05 `T1053.005`** e **06 `T1048` / `T1048.003`** validados ao vivo com 22 regras customizadas de análise heurística)*
-- [ ] **Fase 4:** tuning de regras customizadas e redução de falsos positivos (`SilentCleanup`, `powershell.exe` `__PSScriptPolicyTest_*.ps1` `92213`, `MpCmdRun.exe` `92217`, duplicidade da `100510`, `ET INFO Spotify P2P Client`, SSH administrativo do host `10.10.10.1`)
+- [x] **Fase 4:** tuning de regras customizadas e redução de falsos positivos — [`docs/fase-4-tuning-fp.md`](docs/fase-4-tuning-fp.md) (`100509`/`100510` filtro `TCP` + `ignore="60"` e `100580`–`100587` cirúrgicas; redução de `-45,5%` nos alertas nível >= 6 com regressão validada ao vivo)
 - [ ] **Fase 5:** evolução (dashboards/relatórios e automação do lab)
 
 ## Cenários de ataque
@@ -84,6 +84,7 @@ flowchart LR
 │   ├── arquitetura.md                 # Topologia, plano de IPs, dimensionamento e decisões
 │   ├── fase-1-ad-dns-dhcp.md          # Montagem do DC01 (AD DS, DNS, DHCP, GPOs) e WIN11-CLI01
 │   ├── fase-2-siem-wazuh-sysmon.md    # Wazuh 4.14.10, agentes, Sysmon e casos iniciais de FP
+│   ├── fase-4-tuning-fp.md            # Baseline, 9 regras cirúrgicas de tuning (-45,5% lvl>=6) e regressão
 │   ├── playbook-investigacao-resposta.md # Investigação de IP desconhecido, contenção e hardening
 │   └── troubleshooting.md             # Problemas reais enfrentados e resolvidos no lab
 ├── configs/
@@ -94,7 +95,8 @@ flowchart LR
 ├── detections/
 │   └── wazuh/
 │       ├── README.md                  # Instalação, validação no wazuh-logtest e notas de tuning
-│       ├── windows-firewall_rules.xml # Regra customizada 100510 (T1046 — Windows Firewall)
+│       ├── windows-firewall_rules.xml # Regras 100509 (TCP) e 100510 (T1046, ignore="60") sobre pfirewall.log
+│       ├── tuning_fp_rules.xml        # Regras cirúrgicas 100580-100587 (supressão de FPs da Fase 4)
 │       ├── suricata_custom_rules.xml  # Regras customizadas 100519/100520 (T1046) e 100521 (T1110)
 │       ├── t1110_brute_force_rules.xml # Regras 100530 (OpenSSH 9.8+) e 100531 (Password Spraying)
 │       ├── t1558_kerberoasting_rules.xml # Regras 100540 e 100541 (Kerberoasting T1558.003)
@@ -113,7 +115,7 @@ flowchart LR
 │   ├── 04-t1550-002-pass-the-hash.md
 │   ├── 05-t1053-005-scheduled-task.md
 │   └── 06-t1048-exfiltration.md
-└── evidence/                          # Prints sanitizados (fase1/, fase2/, fase3/, t1558/, t1550/, t1053/, t1048/) e saídas (t1046/, t1110/)
+└── evidence/                          # Prints sanitizados (fase1/, fase2/, fase3/, fase4/, t1558/, t1550/, t1053/, t1048/) e saídas (t1046/, t1110/)
 ```
 
 ## Principais aprendizados até aqui
@@ -126,7 +128,7 @@ flowchart LR
 - **Persistência e execução via tarefa agendada (`T1053.005`):** no baseline, tanto `schtasks.exe` quanto PowerShell `Register-ScheduledTask` geraram **`0` alertas** no SIEM (`Other Object Access Events` desligado, `TaskScheduler/Operational` fora do `ossec.conf` e zero regras nativas para `schtasks.exe` ou `4699`), enquanto o `impacket-atexec` remoto não disparou nenhum alerta `T1053.005`. Habilitar a auditoria na GPO, coletar `TaskScheduler/Operational` com filtro XPath (`106`/`140`/`141`/`142`) e criar as regras heurísticas **`100560`–`100564`** (níveis `8` a `12`) fechou as 3 superfícies com `0` falsos positivos e latência **`1.002–1.206 ms`** — incluindo correlação de tarefa efêmera (`100564`, `28,7 ms` no Windows) após comprovar empiricamente que `rpcCallClientLocality` retorna `"0"` mesmo via `\pipe\atsvc` remoto.
 - **Exfiltração por protocolo alternativo em 2 camadas (`T1048` / `T1048.003`):** no baseline do Wazuh `4.14.10` (`0` regras nativas `T1048` fora de Amazon Security Lake), o upload HTTP `POST` de `35.098` bytes (`.zip` fictício na porta `8080`) gerou apenas `86601` nível `3` sem MITRE e `0` alertas Sysmon ID `3` (`92101` em `level="0"`), enquanto a exfiltração DNS codificada completou a reconstrução da string no `KALI01` com **`0` alertas**. As regras heurísticas **`100570`–`100574`** (níveis `8`, `10` e `12`, herdando de `86602`, `86601`, `61605/92101` e `61650`) geraram **`22` alertas** e **`0` falsos positivos** na Rodada 2 (latência **`592–599 ms`** na rede e **`1.963–1.986 ms`** no endpoint), provando na prática a complementaridade Sysmon + Suricata quando `curl.exe` encerrou rápido (`<unknown process>` no Sysmon ID `3`) e foi capturado pela rede.
 - **Engenharia de ingestão no SIEM importa tanto quanto a regra:** na Rodada 3 (`T1046`), despejar `event_type: "flow"` no `eve.json` lotou o buffer do agente Wazuh (`Agent event queue is full`, regras `202`/`203`); desabilitar `flow` e `stats` no `eve-log` do Suricata resolveu o problema na raiz (`0` alertas `202`/`203`).
-- **Triagem baseada em evidência separa ataques reais de falsos positivos:** alertas críticos como `92213` (nível `15`) no `DC01` foram investigados pelos campos `image`/`targetFilename` do Sysmon ID `11` e comprovados como comportamentos nativos do Windows (`powershell.exe` `__PSScriptPolicyTest_*.ps1`, `cleanmgr.exe` `SilentCleanup` e `MpCmdRun.exe`), catalogados para tuning na Fase 4.
+- **Triagem baseada em evidência e tuning cirúrgico (Fase 4):** a auditoria completa de `33.565` alertas históricos no `SIEM01` revelou não apenas os 6 FPs catalogados (`SilentCleanup`, `__PSScriptPolicyTest_*.ps1`, `MpCmdRun.exe`, `Spotify P2P`, SSH admin `10.10.10.1` e duplicidade da `100510`), mas também **`1.140` alertas `510`** causados pelos binários Rust `uutils-coreutils` do Ubuntu `26.04`, **`528` alertas `92066`** do módulo SCA (`SecEdit.exe`), **`45` alertas `61640`** (`svchost → explorer` COM) e **`29` FPs `UDP`** do `DC01` na própria `100510`. Com `9` intervenções cirúrgicas (`100509`/`100510` + `100580`–`100587`), os alertas de nível >= 6 caíram **`-45,5%`** (`5.484 → 2.987`) com `0` regressões ao vivo.
 
 ## Escopo e uso responsável
 
