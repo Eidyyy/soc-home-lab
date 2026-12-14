@@ -1,4 +1,4 @@
-# Detecções customizadas no Wazuh (`T1046`, `T1110`, `T1558.003`, `T1550.002` / `T1021.002` e `T1053.005`)
+# Detecções customizadas no Wazuh (`T1046`, `T1110`, `T1558.003`, `T1550.002` / `T1021.002`, `T1053.005` e `T1048`)
 
 Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurística** nos cenários da Fase 3:
 1. **Cenário 01 (`T1046` — Varredura de rede e serviços):**
@@ -14,6 +14,8 @@ Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurí
    - **Endpoints Windows (`WIN11-CLI01` e `DC01`, Event IDs `4624`, `5140`, `7045`):** regras heurísticas `100550` (nível `8`, logon de rede NTLM de conta de usuário real), `100551` (nível `10`, acesso remoto a `ADMIN$`/`C$`), `100552` (nível `12`, criação de serviço suspeito para execução remota lateral) e `100553` (nível `12`, correlação de `3+` logons remotos NTLM em `180 s`).
 5. **Cenário 05 (`T1053.005` — Persistência e execução via tarefa agendada):**
    - **Endpoints Windows (`WIN11-CLI01` e `DC01`, Event IDs `4698`, `4699`, `TaskScheduler/Operational` `106`/`140`/`141`/`142` e Sysmon `1`):** regras heurísticas `100560` (nível `8`, criação fora da árvore Microsoft), `100561` (nível `10`, `taskContent` com interpretador/LOLBin ou caminho suspeito), `100562` (nível `8`, `schtasks.exe /create` ou `/change` no Sysmon), `100563` (nível `8`, exclusão `4699` fora da árvore Microsoft) e `100564` (nível `12`, correlação de tarefa efêmera criada e excluída em `< 60 s`).
+6. **Cenário 06 (`T1048` / `T1048.003` — Exfiltração por protocolo alternativo):**
+   - **Rede (`WEB01`, Suricata `8.0.3` `http`/`alert`) e Endpoint (`WIN11-CLI01`, Sysmon IDs `3` e `22`):** regras heurísticas `100570` (nível `8`, HTTP `POST`/`PUT` para IP literal via CLI/script sobre `86602`), `100571` (nível `10`, elevação de assinaturas ET Open de exfiltração sobre `86601`), `100572` (nível `8`, conexão TCP de saída em porta web/alternativa herdando de `61605, 92101`), `100573` (nível `8`, subdomínio hexadecimal longo `16+` chars no Sysmon ID `22` sobre `61650`) e `100574` (nível `12`, correlação de rajada `5+` consultas DNS distintas em `60 s` pelo mesmo processo).
 
 ---
 
@@ -30,6 +32,7 @@ Artefatos desenvolvidos e validados no **SOC Home Lab** usando **análise heurí
 | [`t1558_kerberoasting_rules.xml`](t1558_kerberoasting_rules.xml) | `/var/ossec/etc/rules/t1558_kerberoasting_rules.xml` (`SIEM01`) | Regras **`100540`** (nível 10, TGS RC4 `0x17` contra conta de serviço) e **`100541`** (nível 12, correlação `3+` em `120 s`), MITRE `T1558`/`T1558.003` |
 | [`t1550_pth_lateral_rules.xml`](t1550_pth_lateral_rules.xml) | `/var/ossec/etc/rules/t1550_pth_lateral_rules.xml` (`SIEM01`) | Regras **`100550`** (nível 8, logon NTLM tipo 3), **`100551`** (nível 10, acesso remoto `ADMIN$`/`C$`), **`100552`** (nível 12, serviço lateral `7045`) e **`100553`** (nível 12, correlação `3+` em `180 s`), MITRE `T1550.002`/`T1021.002`/`T1569.002` |
 | [`t1053_scheduled_task_rules.xml`](t1053_scheduled_task_rules.xml) | `/var/ossec/etc/rules/t1053_scheduled_task_rules.xml` (`SIEM01`) | Regras **`100560`** (nível 8, `4698` não nativa), **`100561`** (nível 10, `taskContent` suspeito), **`100562`** (nível 8, Sysmon `schtasks.exe`), **`100563`** (nível 8, exclusão `4699`) e **`100564`** (nível 12, tarefa efêmera `< 60 s`), MITRE `T1053.005`/`T1059`/`T1021`/`T1070` |
+| [`t1048_exfiltration_rules.xml`](t1048_exfiltration_rules.xml) | `/var/ossec/etc/rules/t1048_exfiltration_rules.xml` (`SIEM01`) | Regras **`100570`** (nível 8, Suricata `http` `POST`/`PUT` p/ IP direto), **`100571`** (nível 10, elevação `ET HUNTING`/`ET INFO` exfil), **`100572`** (nível 8, Sysmon ID `3` herdando de `61605, 92101`), **`100573`** (nível 8, Sysmon ID `22` hex longo) e **`100574`** (nível 12, rajada DNS `5+` em `60 s`), MITRE `T1048`/`T1048.003`/`T1059.001` |
 | [`amostra-pfirewall.log`](amostra-pfirewall.log) | Uso local no `wazuh-logtest` (`SIEM01`) | Linhas de teste para validar decoder `windows-firewall` e disparo da `100510` |
 | [`amostra-suricata-eve.json`](amostra-suricata-eve.json) | Uso local no `wazuh-logtest` (`SIEM01`) | 3 alertas reais `ET SCAN` para validar disparo de `100519` e `100520` |
 | [`amostra-suricata-t1110.json`](amostra-suricata-t1110.json) | Uso local no `wazuh-logtest` (`SIEM01`) | Alerta real `sid:2006546` (`Likely BruteForce Attack`) para validar `100521` |
@@ -126,19 +129,33 @@ Na `GPO-SOC-Auditoria-Avancada`, configurar explicitamente **ambas** as subcateg
 
 ---
 
-## 7. Instalação no manager (`SIEM01`)
+## 7. Cenário 06 — Exfiltração por Protocolo Alternativo (`100570`–`100574`)
+
+### Por que herdar de `<if_sid>61605, 92101</if_sid>` na `100572`
+No ruleset padrão do Wazuh `4.14.10`, conexões TCP de `powershell.exe` no Sysmon Event ID `3` (`61605`) são capturadas pela regra nativa **`92101`** (`0810-sysmon_id_3.xml`, **`level="0"`**), que só escala nas portas `135`, `389` e `5985` — silenciando conexões de saída em portas web/alternativas (`8080`, `443`, etc.). Herdar explicitamente de `<if_sid>61605, 92101</if_sid>` garante cobertura para `powershell.exe`, `curl.exe`, `certutil.exe` e `bitsadmin.exe`.
+
+### Regras em `t1048_exfiltration_rules.xml`
+- **`100570` (nível `8`, `T1048`/`T1048.003`):** filha da `86602` (Suricata `event_type: "http"`, `level="0"`), alerta `POST`/`PUT` direcionado a IP literal (`^\d{1,3}(\.\d{1,3}){3}$`) por `PowerShell`, `curl/`, `Wget/`, `python-`, `BITS`, `CertUtil` ou `Go-http-client`.
+- **`100571` (nível `10`, `T1048`/`T1048.003`):** filha da `86601` (Suricata `event_type: "alert"`), eleva assinaturas ET Open explícitas de exfiltração e transferência para IP direto (`file exfiltration`, `Dotted Quad Host ZIP`, `curl User-Agent to Dotted Quad`) de nível `3` sem MITRE para nível `10`.
+- **`100572` (nível `8`, `T1048`/`T1048.003`/`T1059.001`):** filha de `<if_sid>61605, 92101</if_sid>` (Sysmon ID `3`), alerta conexões TCP de saída (`initiated=true`) de interpretadores/CLI em portas web ou alternativas (`80`, `443`, `8000`, `8080`, `8443`, `8888`, `9000`, `9001`, `4444`), excluindo loopback.
+- **`100573` (nível `8`, `T1048`/`T1048.003`):** filha da `61650` (Sysmon ID `22`, `level="0"`), detecta consultas DNS com primeiro rótulo hexadecimal longo (`16+` caracteres `[0-9a-f]`), excluindo `_msdcs`, `.arpa`, `windowsupdate.com`, `microsoft.com` e `msftconnecttest.com`.
+- **`100574` (nível `12`, `T1048`/`T1048.003`, `frequency="5"`, `timeframe="60"`):** correlação heurística sobre `100573` com `<same_field>win.eventdata.image</same_field>` e `<different_field>win.eventdata.queryName</different_field>`, escalando quando o mesmo processo dispara `5+` consultas DNS codificadas distintas em `60 s`.
+
+---
+
+## 8. Instalação no manager (`SIEM01`)
 
 ```bash
-sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml t1558_kerberoasting_rules.xml t1550_pth_lateral_rules.xml t1053_scheduled_task_rules.xml /var/ossec/etc/rules/
-sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml
-sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml
+sudo cp windows-firewall_rules.xml suricata_custom_rules.xml t1110_brute_force_rules.xml t1558_kerberoasting_rules.xml t1550_pth_lateral_rules.xml t1053_scheduled_task_rules.xml t1048_exfiltration_rules.xml /var/ossec/etc/rules/
+sudo chown wazuh:wazuh /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml /var/ossec/etc/rules/t1048_exfiltration_rules.xml
+sudo chmod 660 /var/ossec/etc/rules/windows-firewall_rules.xml /var/ossec/etc/rules/suricata_custom_rules.xml /var/ossec/etc/rules/t1110_brute_force_rules.xml /var/ossec/etc/rules/t1558_kerberoasting_rules.xml /var/ossec/etc/rules/t1550_pth_lateral_rules.xml /var/ossec/etc/rules/t1053_scheduled_task_rules.xml /var/ossec/etc/rules/t1048_exfiltration_rules.xml
 sudo /var/ossec/bin/wazuh-analysisd -t
 sudo systemctl restart wazuh-manager
 ```
 
 ---
 
-## 8. Validação no `wazuh-logtest` e ao vivo
+## 9. Validação no `wazuh-logtest` e ao vivo
 
 ### Testando a regra `100510` (`pfirewall.log`)
 ```bash
@@ -170,9 +187,12 @@ sudo /var/ossec/bin/wazuh-logtest < amostra-openssh-penalty.log
 ### Validando `100560`–`100564` (`T1053.005`)
 - **`100560`–`100564`** (`windows_eventchannel`): validadas ao vivo na Rodada 2 (`WIN11-CLI01`, `2026-12-10`), gerando `1` × `100560` (nível `8`, `SOCLab-Task-Benign`, `1.002 ms`), `3` × `100561` (nível `10`, `SOCLab-Task-CLI` em `1.007 ms`, `SOCLab-Task-PS` via PowerShell em `1.090 ms` e `\AEjONKVI` remota via `impacket-atexec` em `1.056 ms`), `2` × `100562` (nível `8`, Sysmon `schtasks.exe /create` em `1.075–1.206 ms`, `0`× no PowerShell), `1` × `100564` (nível `12`, tarefa efêmera `\AEjONKVI` criada e excluída em `28,7 ms` no Windows, alerta em `1.075 ms`) e `3` × `100563` (nível `8`, limpeza pós-`60 s` com `0`× `100564`), totalizando **`0` falsos positivos**.
 
+### Validando `100570`–`100574` (`T1048` / `T1048.003`)
+- **`100570`–`100574`** (Suricata `WEB01` + Sysmon `WIN11-CLI01`): validadas ao vivo na Rodada 2 (`2026-12-14`, usando domínios `.r2.*` para provar independência de palavra-chave), gerando **`22` alertas** e **`0` falsos positivos**: `2` × `100570` (nível `8`, HTTP `POST` para IP direto via PowerShell e `curl`, latência **`599 ms`**), `4` × `100571` (nível `10`, assinaturas ET Open de exfiltração, **`592 ms`**), `1` × `100572` (nível `8`, Sysmon ID `3` `powershell.exe → 10.10.10.66:8080`, **`1.963 ms`**), `12` × `100573` (nível `8`, Sysmon ID `22` subdomínios hexadecimais, **`1.970 ms`**) e `3` × `100574` (nível `12`, correlação de rajada DNS `5+` em `60 s`, **`1.986 ms`**).
+
 ---
 
-## 9. Notas de calibração e tuning (Fase 4)
+## 10. Notas de calibração e tuning (Fase 4)
 
 - **`100510` (`pfirewall.log`):** o limiar baixo (`frequency="3"`, `timeframe="120"`) foi necessário porque o firewall do Windows registrou apenas `8` linhas `DROP` no `DC01` e `18` no `WIN11-CLI01` frente a ~65 mil portas filtradas; a regra foi mantida sem `ignore="60"` para preservar a duplicata observada no `WIN11-CLI01` como caso de tuning.
 - **`100519`/`100520` (Suricata):** durante a operação do lab foram observados dois ruídos benignos relevantes para tuning na Fase 4:

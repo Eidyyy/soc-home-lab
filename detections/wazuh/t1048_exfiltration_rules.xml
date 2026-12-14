@@ -1,0 +1,109 @@
+<!--
+  CyberLab - Regras de análise heurística para Exfiltração por Protocolo Alternativo
+             (MITRE ATT&CK T1048 / T1048.003 — Exfiltration Over Alternative Protocol)
+
+  Contexto descoberto no Cenário 06 (Rodada 1 — baseline nativo, Wazuh 4.14.10):
+  1. Ausência de cobertura nativa T1048:
+     - O ruleset padrão do Wazuh 4.14.10 possui apenas 3 regras mapeadas para T1048
+       (todas restritas a Amazon Security Lake em 0990-amazon-security-lake_rules.xml),
+       com zero cobertura para Windows, Sysmon ou Suricata.
+  2. Rede (Suricata 8.0.3 — 0475-suricata_rules.xml):
+     - No Vetor 1 (HTTP POST de .zip para IP literal na porta 8080), o Suricata ET Open
+       disparou assinaturas relevantes (sid:2035478, 2027262, 2034567), mas todas chegaram
+       ao Wazuh na regra genérica 86601 (nível 3, sem mapeamento MITRE).
+     - Eventos estruturados event_type="http" (86602) e event_type="dns" (86603) ficam em
+       level="0" por padrão, descartados sem gerar alerta.
+  3. Endpoint (WIN11-CLI01 — Sysmon Event IDs 3 e 22):
+     - No Sysmon Event ID 3 (0595-win-sysmon_rules.xml / 0810-sysmon_id_3.xml), a regra
+       nativa 92101 captura powershell.exe sobre TCP em level="0" e só escala nas portas
+       135, 389 e 5985 — silenciando conexões de saída em portas web/alternativas (8080).
+       Por isso a regra 100572 precisa herdar explicitamente de <if_sid>61605, 92101</if_sid>.
+     - No Sysmon Event ID 22 (61650, level="0"), não existe nenhuma regra filha nativa,
+       deixando a exfiltração via consultas DNS codificadas com 0 alertas no SIEM.
+
+  Regras:
+  - 100570 (nível 8):  Exfiltração HTTP POST/PUT para IP direto por cliente CLI/script
+                       (Suricata event_type="http", filha da 86602).
+  - 100571 (nível 10): Elevação de severidade e MITRE T1048.003 para assinaturas ET Open
+                       de exfiltração / transferência suspeita para IP direto (filha da 86601).
+  - 100572 (nível 8):  Conexão TCP de saída por interpretador/CLI em porta web ou alternativa
+                       (Sysmon Event ID 3, filha de 61605 e 92101).
+  - 100573 (nível 8):  Consulta DNS com subdomínio hexadecimal longo (16+ hex chars)
+                       suspeito de codificação de dados (Sysmon Event ID 22, filha da 61650).
+  - 100574 (nível 12): Correlação heurística de rajada — mesmo processo realizando 5+
+                       consultas DNS distintas com subdomínio hexadecimal longo em 60 s.
+
+  Instalar no manager (SIEM01) em: /var/ossec/etc/rules/t1048_exfiltration_rules.xml
+-->
+<group name="ids,suricata,windows,sysmon,exfiltration,">
+
+  <!-- 100570: HTTP POST/PUT para IP literal por PowerShell/curl/script (Suricata 86602) -->
+  <rule id="100570" level="8">
+    <if_sid>86602</if_sid>
+    <field name="http.http_method" type="pcre2">^(POST|PUT)$</field>
+    <field name="http.hostname" type="pcre2">^\d{1,3}(\.\d{1,3}){3}$</field>
+    <field name="http.http_user_agent" type="pcre2">(?i)(PowerShell|curl/|Wget/|python-|BITS|CertUtil|Go-http-client)</field>
+    <description>Exfiltração HTTP suspeita para IP direto (análise heurística — Suricata): $(src_ip) enviou $(http.http_method) $(http.url) para $(dest_ip):$(dest_port) via $(http.http_user_agent).</description>
+    <mitre>
+      <id>T1048</id>
+      <id>T1048.003</id>
+    </mitre>
+    <group>exfiltration,suricata_exfil,attack,</group>
+  </rule>
+
+  <!-- 100571: Elevação de assinaturas Suricata ET Open de exfiltração / IP direto (86601) -->
+  <rule id="100571" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature" type="pcre2">(?i)(file exfiltration|Dotted Quad Host ZIP|curl User-Agent to Dotted Quad)</field>
+    <description>Alerta IDS de exfiltração ou transferência suspeita para IP direto (análise heurística — Suricata): $(alert.signature) ($(src_ip) -> $(dest_ip):$(dest_port)).</description>
+    <mitre>
+      <id>T1048</id>
+      <id>T1048.003</id>
+    </mitre>
+    <group>exfiltration,suricata_exfil,attack,</group>
+  </rule>
+
+  <!-- 100572: Conexão TCP de saída de CLI/interpretador em porta web/alternativa (Sysmon ID 3) -->
+  <rule id="100572" level="8">
+    <if_sid>61605, 92101</if_sid>
+    <field name="win.eventdata.initiated" type="pcre2">(?i)^true$</field>
+    <field name="win.eventdata.protocol" type="pcre2">(?i)^tcp$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(powershell|pwsh|curl|certutil|bitsadmin)\.exe$</field>
+    <field name="win.eventdata.destinationPort" type="pcre2">^(80|443|8000|8080|8443|8888|9000|9001|4444)$</field>
+    <field name="win.eventdata.destinationIp" type="pcre2" negate="yes">^(127\.0\.0\.1|::1)$</field>
+    <description>Conexão TCP de saída por interpretador ou utilitário CLI em porta web/alternativa (análise heurística — Sysmon ID 3): $(win.eventdata.image) ($(win.eventdata.user)) -> $(win.eventdata.destinationIp):$(win.eventdata.destinationPort).</description>
+    <mitre>
+      <id>T1048</id>
+      <id>T1048.003</id>
+      <id>T1059.001</id>
+    </mitre>
+    <group>exfiltration,sysmon_exfil,attack,</group>
+  </rule>
+
+  <!-- 100573: Consulta DNS com subdomínio hexadecimal longo (Sysmon ID 22) -->
+  <rule id="100573" level="8">
+    <if_sid>61650</if_sid>
+    <field name="win.eventdata.queryName" type="pcre2">(?i)^([0-9a-z]{1,4}-)?[0-9a-f]{16,}\.</field>
+    <field name="win.eventdata.queryName" type="pcre2" negate="yes">(?i)(\._msdcs\.|\.in-addr\.arpa$|\.ip6\.arpa$|\.windowsupdate\.com$|\.microsoft\.com$|\.msftconnecttest\.com$)</field>
+    <description>Consulta DNS com subdomínio hexadecimal longo suspeito de exfiltração (análise heurística — Sysmon ID 22): $(win.eventdata.image) consultou $(win.eventdata.queryName).</description>
+    <mitre>
+      <id>T1048</id>
+      <id>T1048.003</id>
+    </mitre>
+    <group>exfiltration,dns_exfil,attack,</group>
+  </rule>
+
+  <!-- 100574: Correlação heurística de rajada de exfiltração DNS (5+ queries distintas em 60 s) -->
+  <rule id="100574" level="12" frequency="5" timeframe="60">
+    <if_matched_sid>100573</if_matched_sid>
+    <same_field>win.eventdata.image</same_field>
+    <different_field>win.eventdata.queryName</different_field>
+    <description>Exfiltração via DNS em andamento (análise heurística — rajada): $(win.eventdata.image) realizou 5+ consultas DNS distintas com subdomínio hexadecimal longo em 60 segundos (última: $(win.eventdata.queryName)).</description>
+    <mitre>
+      <id>T1048</id>
+      <id>T1048.003</id>
+    </mitre>
+    <group>exfiltration,dns_exfil,attack,</group>
+  </rule>
+
+</group>

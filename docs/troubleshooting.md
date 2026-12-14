@@ -198,3 +198,25 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
 - **Sintoma:** imediatamente após reiniciar o `WazuhSvc` na `WIN11-CLI01` e executar o micro-teste `SOCLab-Calib` (`14:38:18`), um `tail -n 80` no `alerts.json` não exibiu os alertas `60228`/`67014`/`67015`.
 - **Causa:** com `<scan_on_start>yes</scan_on_start>` no módulo SCA do agente, o reinício disparou uma rajada imediata de mais de 80 eventos `67027` (`4688`) e `92205`/`92066` nos segundos seguintes, empurrando os alertas das `14:38:18` para além das últimas 80 linhas.
 - **Solução:** sempre filtrar `alerts.json` por janela de timestamp (`grep -E "AAAA-MM-DDTHH:MM"`) em vez de depender de `tail -n` fixo após reinicializações de agente.
+
+---
+
+## 9. Exfiltração HTTP/DNS, herança Sysmon `92101` e formato DNS v3 do Suricata `8.0.3` (Cenário `T1048`)
+
+### Regra nativa `92101` (`level="0"`) silenciava `powershell.exe` no Sysmon Event ID `3`
+- **Sintoma:** na Rodada 1, o Sysmon registrou localmente `powershell.exe → 10.10.10.66:8080` (`Event ID 3`), mas o evento gerou **`0` alertas** no `SIEM01`.
+- **Causa:** em `0810-sysmon_id_3.xml`, a regra nativa `92101` captura qualquer evento `sysmon_event3` de `powershell.exe` sobre TCP com **`level="0"`** e só possui filhas para as portas `135` (`92102`), `389` (`92103`) e `5985` (`92110`). Uma regra customizada herdando apenas de `61605` não receberia eventos de `powershell.exe`.
+- **Solução:** na regra heurística `100572` (`t1048_exfiltration_rules.xml`), herdar explicitamente de **`<if_sid>61605, 92101</if_sid>`** (mesma técnica aplicada no Cenário 03 com `60106, 92651`), garantindo disparo nível `8` ao vivo na Rodada 2 (`1.963 ms`).
+
+### `curl.exe` encerrando rápido gerou `Image: <unknown process>` no Sysmon Event ID `3`
+- **Sintoma / Achado empírico:** durante os uploads HTTP `POST` (`35.098` bytes) via `curl.exe`, o Sysmon Event ID `3` gravou `RuleName: Proxy | Protocol: tcp | DestinationIp: 10.10.10.66 | DestinationPort: 8080`, porém com `Image: <unknown process>`, impedindo o disparo da regra de endpoint `100572` para esse executável.
+- **Causa:** processos ultracurtos que abrem o socket, transmitem poucos kilobytes e encerram em milissegundos podem finalizar antes de o driver do Sysmon resolver o caminho completo do processo na fila assíncrona do evento de rede.
+- **Lição:** defesa em profundidade é indispensável — a camada de rede (`WEB01` Suricata `8.0.3`, regras `100570` nível `8` e `100571` nível `10`) detectou o upload do `curl.exe` em **`592–599 ms`** mesmo com a limitação do endpoint.
+
+### Campo `http.length` no Suricata `eve.json` refletiu o tamanho da resposta (`3` bytes), não do upload
+- **Sintoma:** ao inspecionar o JSON real do `eve.json` na `WEB01` durante um `POST` de `35.098` bytes, o campo `http.length` registrou `"length": 3` (correspondente à resposta `"OK\n"` devolvida pelo servidor Python).
+- **Solução:** não usar `http.length` para detectar volume de upload HTTP no Suricata; combinar método (`POST`/`PUT`), destino em IP literal (`http.hostname`) e *User-Agent* CLI/script (`100570`) com a promoção das assinaturas ET Open (`100571`).
+
+### Suricata `8.0.3` grava consultas DNS em `version: 3` (`dns.queries[0].rrname`), deixando `.dns.rrname` vazio
+- **Sintoma:** a consulta inicial no `eve.json` usando `jq` em `.dns.rrname` exibiu `-` para todos os eventos `event_type: "dns"`.
+- **Diagnóstico com evidência:** a inspeção do objeto `.dns` bruto mostrou `"version": 3` com o nome consultado dentro do array **`dns.queries[0].rrname`** (ex.: `01-534f434c...exfil.kali.lab`), enquanto o `jq` atualizado exibiu todos os `6` pares `request`/`response` (`NXDOMAIN`) corretamente.
