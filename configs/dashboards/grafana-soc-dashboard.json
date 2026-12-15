@@ -1,0 +1,1045 @@
+{
+    "__inputs":  [
+                     {
+                         "name":  "DS_WAZUH_OPENSEARCH",
+                         "label":  "Wazuh OpenSearch",
+                         "description":  "Datasource OpenSearch apontando para o Wazuh Indexer (https://127.0.0.1:9200, índice wazuh-alerts-*)",
+                         "type":  "datasource",
+                         "pluginId":  "grafana-opensearch-datasource",
+                         "pluginName":  "OpenSearch"
+                     }
+                 ],
+    "__requires":  [
+                       {
+                           "type":  "grafana",
+                           "id":  "grafana",
+                           "name":  "Grafana",
+                           "version":  "10.0.0"
+                       },
+                       {
+                           "type":  "datasource",
+                           "id":  "grafana-opensearch-datasource",
+                           "name":  "OpenSearch",
+                           "version":  "2.0.0"
+                       }
+                   ],
+    "uid":  "cyberlab-soc-grafana",
+    "title":  "CyberLab SOC — Métricas Executivas \u0026 Análise Heurística",
+    "description":  "Dashboard complementar de SOC/NOC no Grafana OSS conectado ao Wazuh Indexer (OpenSearch): volume geral vs. alta severidade, cobertura MITRE ATT\u0026CK, regras de análise heurística (100510-100574) e Active Response (651/652).",
+    "tags":  [
+                 "cyberlab",
+                 "soc",
+                 "wazuh",
+                 "mitre-attack",
+                 "blue-team"
+             ],
+    "style":  "dark",
+    "timezone":  "America/Sao_Paulo",
+    "editable":  true,
+    "schemaVersion":  39,
+    "version":  5,
+    "refresh":  "",
+    "time":  {
+                 "from":  "now-30d",
+                 "to":  "now"
+             },
+    "panels":  [
+                   {
+                       "id":  1,
+                       "type":  "stat",
+                       "title":  "Total de Alertas (Período)",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "Total",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "date_histogram",
+                                                                  "field":  "timestamp",
+                                                                  "settings":  {
+                                                                                   "interval":  "auto",
+                                                                                   "min_doc_count":  0,
+                                                                                   "trimEdges":  0
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "values":  false,
+                                                             "calcs":  [
+                                                                           "sum"
+                                                                       ],
+                                                             "fields":  ""
+                                                         },
+                                       "orientation":  "auto",
+                                       "textMode":  "value",
+                                       "colorMode":  "background_solid",
+                                       "graphMode":  "area",
+                                       "justifyMode":  "center"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "fixed",
+                                                                          "fixedColor":  "blue"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "blue",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "noValue":  "0"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  2,
+                       "type":  "stat",
+                       "title":  "Alta Severidade (Nível \u003e= 8)",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  6,
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.level:\u003e=8",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "Nível \u003e= 8",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "date_histogram",
+                                                                  "field":  "timestamp",
+                                                                  "settings":  {
+                                                                                   "interval":  "auto",
+                                                                                   "min_doc_count":  0,
+                                                                                   "trimEdges":  0
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "values":  false,
+                                                             "calcs":  [
+                                                                           "sum"
+                                                                       ],
+                                                             "fields":  ""
+                                                         },
+                                       "orientation":  "auto",
+                                       "textMode":  "value",
+                                       "colorMode":  "background_solid",
+                                       "graphMode":  "area",
+                                       "justifyMode":  "center"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "fixed",
+                                                                          "fixedColor":  "orange"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "orange",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "noValue":  "0"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  3,
+                       "type":  "stat",
+                       "title":  "Detecções Heurísticas (1005xx)",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.id:1005*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "Heurísticas",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "date_histogram",
+                                                                  "field":  "timestamp",
+                                                                  "settings":  {
+                                                                                   "interval":  "auto",
+                                                                                   "min_doc_count":  0,
+                                                                                   "trimEdges":  0
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "values":  false,
+                                                             "calcs":  [
+                                                                           "sum"
+                                                                       ],
+                                                             "fields":  ""
+                                                         },
+                                       "orientation":  "auto",
+                                       "textMode":  "value",
+                                       "colorMode":  "background_solid",
+                                       "graphMode":  "area",
+                                       "justifyMode":  "center"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "fixed",
+                                                                          "fixedColor":  "purple"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "purple",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "noValue":  "0"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  4,
+                       "type":  "stat",
+                       "title":  "Active Response (651 / 652)",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  18,
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.id:(651 OR 652)",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "Active Response",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "date_histogram",
+                                                                  "field":  "timestamp",
+                                                                  "settings":  {
+                                                                                   "interval":  "auto",
+                                                                                   "min_doc_count":  0,
+                                                                                   "trimEdges":  0
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "values":  false,
+                                                             "calcs":  [
+                                                                           "sum"
+                                                                       ],
+                                                             "fields":  ""
+                                                         },
+                                       "orientation":  "auto",
+                                       "textMode":  "value",
+                                       "colorMode":  "background_solid",
+                                       "graphMode":  "area",
+                                       "justifyMode":  "center"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "fixed",
+                                                                          "fixedColor":  "red"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "noValue":  "0"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  5,
+                       "type":  "timeseries",
+                       "title":  "Evolução de Alertas — Volume Geral vs. Alta Severidade vs. Heurísticas",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  4,
+                                       "w":  16,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "Total de Alertas",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "date_histogram",
+                                                                  "field":  "timestamp",
+                                                                  "settings":  {
+                                                                                   "interval":  "auto",
+                                                                                   "min_doc_count":  0,
+                                                                                   "trimEdges":  0
+                                                                               }
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "refId":  "B",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.level:\u003e=8",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "Alta Severidade (Nível \u003e= 8)",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "date_histogram",
+                                                                  "field":  "timestamp",
+                                                                  "settings":  {
+                                                                                   "interval":  "auto",
+                                                                                   "min_doc_count":  0,
+                                                                                   "trimEdges":  0
+                                                                               }
+                                                              }
+                                                          ]
+                                       },
+                                       {
+                                           "refId":  "C",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.id:1005*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "Regras Heurísticas (1005xx)",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "date_histogram",
+                                                                  "field":  "timestamp",
+                                                                  "settings":  {
+                                                                                   "interval":  "auto",
+                                                                                   "min_doc_count":  0,
+                                                                                   "trimEdges":  0
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   },
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "sum",
+                                                                    "max"
+                                                                ]
+                                                  }
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "drawStyle":  "bars",
+                                                                           "fillOpacity":  55,
+                                                                           "lineWidth":  1,
+                                                                           "barAlignment":  0,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false
+                                                                       }
+                                                        },
+                                           "overrides":  [
+                                                             {
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "Total de Alertas"
+                                                                             },
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "color",
+                                                                                        "value":  {
+                                                                                                      "mode":  "fixed",
+                                                                                                      "fixedColor":  "semi-dark-blue"
+                                                                                                  }
+                                                                                    }
+                                                                                ]
+                                                             },
+                                                             {
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "Alta Severidade (Nível \u003e= 8)"
+                                                                             },
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "color",
+                                                                                        "value":  {
+                                                                                                      "mode":  "fixed",
+                                                                                                      "fixedColor":  "orange"
+                                                                                                  }
+                                                                                    }
+                                                                                ]
+                                                             },
+                                                             {
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "Regras Heurísticas (1005xx)"
+                                                                             },
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "color",
+                                                                                        "value":  {
+                                                                                                      "mode":  "fixed",
+                                                                                                      "fixedColor":  "super-light-purple"
+                                                                                                  }
+                                                                                    }
+                                                                                ]
+                                                             }
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  6,
+                       "type":  "piechart",
+                       "title":  "Distribuição de Alertas por Agente",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  16,
+                                       "y":  4,
+                                       "w":  8,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "terms",
+                                                                  "field":  "agent.name",
+                                                                  "settings":  {
+                                                                                   "size":  "6",
+                                                                                   "order":  "desc",
+                                                                                   "orderBy":  "_count",
+                                                                                   "min_doc_count":  1
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "values":  true,
+                                                             "calcs":  [
+
+                                                                       ],
+                                                             "fields":  ""
+                                                         },
+                                       "pieType":  "donut",
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "desc"
+                                                   },
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "right",
+                                                      "values":  [
+                                                                     "value",
+                                                                     "percent"
+                                                                 ]
+                                                  }
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  7,
+                       "type":  "bargauge",
+                       "title":  "MITRE ATT\u0026CK — Top Táticas (Kill Chain)",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  12,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.mitre.tactic:*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "terms",
+                                                                  "field":  "rule.mitre.tactic",
+                                                                  "settings":  {
+                                                                                   "size":  "10",
+                                                                                   "order":  "desc",
+                                                                                   "orderBy":  "_count",
+                                                                                   "min_doc_count":  1
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "values":  true,
+                                                             "calcs":  [
+
+                                                                       ],
+                                                             "fields":  ""
+                                                         },
+                                       "orientation":  "horizontal",
+                                       "displayMode":  "gradient",
+                                       "valueMode":  "color",
+                                       "showUnfilled":  true
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "continuous-BlPu"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "blue",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  8,
+                       "type":  "bargauge",
+                       "title":  "MITRE ATT\u0026CK — Top Técnicas Detectadas",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  12,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.mitre.id:*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "terms",
+                                                                  "field":  "rule.mitre.id",
+                                                                  "settings":  {
+                                                                                   "size":  "12",
+                                                                                   "order":  "desc",
+                                                                                   "orderBy":  "_count",
+                                                                                   "min_doc_count":  1
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "values":  true,
+                                                             "calcs":  [
+
+                                                                       ],
+                                                             "fields":  ""
+                                                         },
+                                       "orientation":  "horizontal",
+                                       "displayMode":  "gradient",
+                                       "valueMode":  "color",
+                                       "showUnfilled":  true
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "continuous-YlRd"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "orange",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  9,
+                       "type":  "bargauge",
+                       "title":  "Top Regras de Análise Heurística CyberLab (100510–100574)",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  20,
+                                       "w":  14,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.id:1005*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "terms",
+                                                                  "field":  "rule.id",
+                                                                  "settings":  {
+                                                                                   "size":  "20",
+                                                                                   "order":  "desc",
+                                                                                   "orderBy":  "_count",
+                                                                                   "min_doc_count":  1
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "values":  true,
+                                                             "calcs":  [
+
+                                                                       ],
+                                                             "fields":  ""
+                                                         },
+                                       "orientation":  "horizontal",
+                                       "displayMode":  "lcd",
+                                       "valueMode":  "color",
+                                       "showUnfilled":  true
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "continuous-Purples"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "purple",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  10,
+                       "type":  "barchart",
+                       "title":  "Alertas por Nível de Severidade (rule.level)",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  14,
+                                       "y":  20,
+                                       "w":  10,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "*",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "terms",
+                                                                  "field":  "rule.level",
+                                                                  "settings":  {
+                                                                                   "size":  "15",
+                                                                                   "order":  "desc",
+                                                                                   "orderBy":  "_count",
+                                                                                   "min_doc_count":  1
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "orientation":  "vertical",
+                                       "xTickLabelRotation":  0,
+                                       "showValue":  "always",
+                                       "barWidth":  0.7,
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "desc"
+                                                   },
+                                       "legend":  {
+                                                      "displayMode":  "hidden",
+                                                      "placement":  "bottom"
+                                                  }
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "transformations":  [
+                                               {
+                                                   "id":  "convertFieldType",
+                                                   "options":  {
+                                                                   "conversions":  [
+                                                                                       {
+                                                                                           "targetField":  "rule.level",
+                                                                                           "destinationType":  "string"
+                                                                                       }
+                                                                                   ]
+                                                               }
+                                               }
+                                           ]
+                   },
+                   {
+                       "id":  11,
+                       "type":  "table",
+                       "title":  "Resumo — Regras Heurísticas (1005xx) e Active Response (651/652) por Descrição",
+                       "datasource":  {
+                                          "type":  "grafana-opensearch-datasource",
+                                          "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  28,
+                                       "w":  24,
+                                       "h":  9
+                                   },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "grafana-opensearch-datasource",
+                                                              "uid":  "${DS_WAZUH_OPENSEARCH}"
+                                                          },
+                                           "query":  "rule.id:(1005* OR 651 OR 652)",
+                                           "queryType":  "lucene",
+                                           "timeField":  "timestamp",
+                                           "alias":  "",
+                                           "metrics":  [
+                                                           {
+                                                               "id":  "1",
+                                                               "type":  "count"
+                                                           }
+                                                       ],
+                                           "bucketAggs":  [
+                                                              {
+                                                                  "id":  "2",
+                                                                  "type":  "terms",
+                                                                  "field":  "rule.description",
+                                                                  "settings":  {
+                                                                                   "size":  "25",
+                                                                                   "order":  "desc",
+                                                                                   "orderBy":  "_count",
+                                                                                   "min_doc_count":  1
+                                                                               }
+                                                              }
+                                                          ]
+                                       }
+                                   ],
+                       "options":  {
+                                       "showHeader":  true,
+                                       "cellHeight":  "sm",
+                                       "sortBy":  [
+                                                      {
+                                                          "displayName":  "Count",
+                                                          "desc":  true
+                                                      }
+                                                  ]
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "align":  "auto",
+                                                                           "cellOptions":  {
+                                                                                               "type":  "auto"
+                                                                                           },
+                                                                           "inspect":  false
+                                                                       }
+                                                        },
+                                           "overrides":  [
+                                                             {
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "Count"
+                                                                             },
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "custom.width",
+                                                                                        "value":  120
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "displayName",
+                                                                                        "value":  "Disparos"
+                                                                                    }
+                                                                                ]
+                                                             },
+                                                             {
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "rule.description"
+                                                                             },
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "displayName",
+                                                                                        "value":  "Descrição da Detecção / Ação"
+                                                                                    }
+                                                                                ]
+                                                             }
+                                                         ]
+                                       }
+                   }
+               ]
+}

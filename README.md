@@ -2,7 +2,7 @@
 
 Laboratório de Blue Team / SOC montado do zero em VMware Workstation: uma rede corporativa fictícia com Active Directory (`soclab.local`), telemetria centralizada em um SIEM (Wazuh) com sensores de endpoint (Sysmon + Windows Firewall) e rede (Suricata), ataques simulados mapeados no MITRE ATT&CK e a **análise heurística** e investigação de cada cenário, da lacuna de visibilidade à regra customizada e ao relatório de incidente.
 
-> Status: **em andamento** — **Fases 0, 1, 2, 3 e 4 concluídas!** Os **6 cenários da Fase 3** (`T1046`, `T1110`, `T1558.003`, `T1550.002` / `T1021.002`, `T1053.005` e `T1048` / `T1048.003`) foram validados ao vivo com 22 regras customizadas de análise heurística, e a **Fase 4 (tuning e redução de falsos positivos)** aplicou 9 intervenções cirúrgicas (`100509`/`100510` + `100580`–`100587`) reduzindo em **`-45,5%`** os alertas de nível >= 6 (`5.484 → 2.987`) sem perda de detecção em testes de regressão. Próxima etapa: **Fase 5 (evolução — dashboards/relatórios e automação do lab)** (veja o [roadmap](#roadmap)).
+> Status: **Concluído (Fases 0 a 5)** — Ambiente completo de Blue Team / SOC validado de ponta a ponta: **6 cenários MITRE ATT&CK** (`T1046`, `T1110`, `T1558.003`, `T1550.002` / `T1021.002`, `T1053.005` e `T1048` / `T1048.003`) cobertos por **22 regras customizadas de análise heurística**, **tuning cirúrgico** da Fase 4 reduzindo **`-45,5%`** os alertas de nível >= 6 (`5.484 → 2.987`) sem regressão, e **Fase 5** entregando *Detection-as-Code* (`scripts/`), **Active Response (`firewall-drop`)** validado ao vivo, *smoke test* ponta a ponta e **dashboards versionados no Wazuh Dashboard + Grafana OSS** (veja o [roadmap](#roadmap)).
 
 ## Objetivos
 
@@ -21,14 +21,16 @@ Rede virtual isolada (`VMnet2`, `10.10.10.0/24`) no VMware Workstation, sem aces
 | `DC01` | Controlador de domínio (AD DS, DNS, DHCP) | Windows Server 2022 | `10.10.10.10` | Ativo |
 | `WIN11-CLI01` | Estação de trabalho no domínio | Windows 11 Pro | `10.10.10.100` (DHCP `.100`–`.150`) | Ativo |
 | `WEB01` | Servidor web (Nginx `1.28.3`) + sensor IDS (Suricata `8.0.3`) | Ubuntu Server `26.04.1 LTS` | `10.10.10.20` | Ativo |
-| `SIEM01` | Wazuh `4.14.10` (manager, indexer, dashboard) | Ubuntu Server `26.04.1 LTS` | `10.10.10.30` | Ativo |
+| `SIEM01` | Wazuh `4.14.10` (manager, indexer, dashboard) + Grafana OSS `13.4.0` | Ubuntu Server `26.04.1 LTS` | `10.10.10.30` | Ativo |
 | `KALI01` | Máquina atacante (simulação) | Kali Linux | `10.10.10.66` | Ativo |
 
 ## Stack
 
 - **Virtualização:** VMware Workstation (rede Host-only `VMnet2`)
 - **Infraestrutura Windows:** Active Directory Domain Services, DNS, DHCP e GPOs
-- **SIEM / XDR:** Wazuh `4.14.10` (all-in-one)
+- **SIEM / XDR / SOAR:** Wazuh `4.14.10` (all-in-one, OpenSearch `2.19.6`, Active Response `firewall-drop`)
+- **Observabilidade & Dashboards:** Wazuh Dashboard (*Reporting* + NDJSON versionado) + Grafana OSS `13.4.0` (`grafana-opensearch-datasource v2.34.9`)
+- **Automação (*Detection-as-Code*):** Bash (`lab-healthcheck.sh`, `deploy-rules.sh` com rollback automático, `test-rules.sh` no `wazuh-logtest` e `smoke-test-lab.sh`)
 - **Telemetria de endpoint:** Sysmon (configuração SwiftOnSecurity) + Auditoria Avançada do Windows + Windows Firewall (`pfirewall.log`)
 - **Telemetria de rede:** Suricata `8.0.3` (ruleset Emerging Threats Open, `53.598` regras) + Nginx `1.28.3` na `WEB01`
 - **Simulação de adversário:** Kali Linux (`nmap`, `hydra`, `impacket`, `nxc`)
@@ -41,7 +43,7 @@ Rede virtual isolada (`VMnet2`, `10.10.10.0/24`) no VMware Workstation, sem aces
 - [x] **Fase 2:** SIEM e telemetria — [`docs/fase-2-siem-wazuh-sysmon.md`](docs/fase-2-siem-wazuh-sysmon.md) (`SIEM01` com Wazuh `4.14.10`, agentes, Sysmon e validação da auditoria)
 - [x] **Fase 3:** simulação de ataques e relatórios de incidente *(concluída: **Cenários 01 `T1046`**, **02 `T1110`**, **03 `T1558.003`**, **04 `T1550.002` / `T1021.002`**, **05 `T1053.005`** e **06 `T1048` / `T1048.003`** validados ao vivo com 22 regras customizadas de análise heurística)*
 - [x] **Fase 4:** tuning de regras customizadas e redução de falsos positivos — [`docs/fase-4-tuning-fp.md`](docs/fase-4-tuning-fp.md) (`100509`/`100510` filtro `TCP` + `ignore="60"` e `100580`–`100587` cirúrgicas; redução de `-45,5%` nos alertas nível >= 6 com regressão validada ao vivo)
-- [ ] **Fase 5:** evolução (dashboards/relatórios e automação do lab)
+- [x] **Fase 5:** evolução — [`docs/fase-5-dashboards-automacao.md`](docs/fase-5-dashboards-automacao.md) (automação *Detection-as-Code* em `scripts/`, Active Response `firewall-drop` validado ao vivo na `WEB01`, *smoke test* ponta a ponta e dashboards versionados no Wazuh Dashboard + Grafana OSS)
 
 ## Cenários de ataque
 
@@ -75,6 +77,16 @@ flowchart LR
 - **O que o adversário busca no dia a dia:** bases de ERP/CRM e dados de clientes/RH (LGPD/PII), propriedade intelectual (código-fonte, projetos técnicos/CAD, contratos) e ativos críticos de infraestrutura (backups do AD `ntds.dit`, cofres de senhas `.kdbx`, chaves de nuvem/API e caixas `.pst`).
 - **Onde esses arquivos estão e como ele chega lá:** raramente ficam na primeira estação invadida. Após o acesso inicial (`WIN11-CLI01`), o atacante descobre a rede interna (`T1046`), obtém credenciais privilegiadas ou de serviço (`T1110`, `T1558.003`), movimenta-se lateralmente e estabelece persistência (`T1550.002`, `T1053.005`) para alcançar **servidores de arquivos SMB**, **bancos SQL**, **backups** ou **SharePoint/OneDrive**, compacta os dados em staging (`C:\Temp\*.zip`) e os envia para infraestrutura externa (`T1048` / `T1567`) via HTTP/HTTPS `POST` ou DNS codificado.
 
+## Dashboards de SOC & Observabilidade (*Dashboard-as-Code*)
+
+Os painéis consolidados da Fase 5 cobrem todo o histórico operacional do laboratório (`39.417+` alertas, `22` regras de análise heurística `100510`–`100574`, cobertura MITRE ATT&CK e ações de Active Response `651`/`652`) e estão versionados para importação em [`configs/dashboards/`](configs/dashboards/README.md):
+
+| Wazuh Dashboard (OpenSearch Dashboards `2.19.6`) | Grafana OSS `13.4.0` (`grafana-opensearch-datasource`) |
+|---|---|
+| ![Wazuh Dashboard SOC](evidence/fase5/fase5-wazuh-dashboard-soc-topo.png) | ![Grafana SOC Dashboard](evidence/fase5/fase5-grafana-soc-topo.jpg) |
+
+---
+
 ## Documentação e artefatos
 
 ```text
@@ -82,16 +94,29 @@ flowchart LR
 ├── README.md
 ├── docs/
 │   ├── arquitetura.md                 # Topologia, plano de IPs, dimensionamento e decisões
+│   ├── estado-do-lab.md               # Registro consolidado do estado final do projeto
 │   ├── fase-1-ad-dns-dhcp.md          # Montagem do DC01 (AD DS, DNS, DHCP, GPOs) e WIN11-CLI01
 │   ├── fase-2-siem-wazuh-sysmon.md    # Wazuh 4.14.10, agentes, Sysmon e casos iniciais de FP
 │   ├── fase-4-tuning-fp.md            # Baseline, 9 regras cirúrgicas de tuning (-45,5% lvl>=6) e regressão
+│   ├── fase-5-dashboards-automacao.md # Automação, Active Response, smoke test, Wazuh Dashboard e Grafana
 │   ├── playbook-investigacao-resposta.md # Investigação de IP desconhecido, contenção e hardening
-│   └── troubleshooting.md             # Problemas reais enfrentados e resolvidos no lab
+│   └── troubleshooting.md             # Problemas reais enfrentados e resolvidos nas Fases 1–5
+├── scripts/
+│   ├── README.md                      # Guia dos scripts de Detection-as-Code e smoke test
+│   ├── lab-healthcheck.sh             # Health-check do SIEM01, serviços, regras e agentes
+│   ├── deploy-rules.sh                # Deploy seguro com backup, wazuh-analysisd -t e rollback
+│   ├── test-rules.sh                  # Suíte de regressão no wazuh-logtest (11 PASS / 0 FAIL)
+│   └── smoke-test-lab.sh              # Smoke test ponta a ponta no KALI01 com dupla trava
 ├── configs/
+│   ├── dashboards/
+│   │   ├── README.md                  # Instruções de importação dos dashboards
+│   │   ├── wazuh-soc-dashboard.ndjson # Pacote NDJSON (12 objetos) para OpenSearch Dashboards 2.19.6
+│   │   └── grafana-soc-dashboard.json # Dashboard JSON (11 painéis dark) para Grafana OSS 13.4.0
 │   └── wazuh/
 │       ├── agent-localfile-pfirewall.xml
 │       ├── agent-localfile-suricata.xml
-│       └── agent-localfile-taskscheduler.xml
+│       ├── agent-localfile-taskscheduler.xml
+│       └── manager-active-response.xml # Bloco Active Response (5763 -> firewall-drop 60s) + whitelist
 ├── detections/
 │   └── wazuh/
 │       ├── README.md                  # Instalação, validação no wazuh-logtest e notas de tuning
@@ -115,7 +140,7 @@ flowchart LR
 │   ├── 04-t1550-002-pass-the-hash.md
 │   ├── 05-t1053-005-scheduled-task.md
 │   └── 06-t1048-exfiltration.md
-└── evidence/                          # Prints sanitizados (fase1/, fase2/, fase3/, fase4/, t1558/, t1550/, t1053/, t1048/) e saídas (t1046/, t1110/)
+└── evidence/                          # Prints sanitizados (fase1/..fase5/, t1558/, t1550/, t1053/, t1048/) e saídas (t1046/, t1110/)
 ```
 
 ## Principais aprendizados até aqui
@@ -129,6 +154,7 @@ flowchart LR
 - **Exfiltração por protocolo alternativo em 2 camadas (`T1048` / `T1048.003`):** no baseline do Wazuh `4.14.10` (`0` regras nativas `T1048` fora de Amazon Security Lake), o upload HTTP `POST` de `35.098` bytes (`.zip` fictício na porta `8080`) gerou apenas `86601` nível `3` sem MITRE e `0` alertas Sysmon ID `3` (`92101` em `level="0"`), enquanto a exfiltração DNS codificada completou a reconstrução da string no `KALI01` com **`0` alertas**. As regras heurísticas **`100570`–`100574`** (níveis `8`, `10` e `12`, herdando de `86602`, `86601`, `61605/92101` e `61650`) geraram **`22` alertas** e **`0` falsos positivos** na Rodada 2 (latência **`592–599 ms`** na rede e **`1.963–1.986 ms`** no endpoint), provando na prática a complementaridade Sysmon + Suricata quando `curl.exe` encerrou rápido (`<unknown process>` no Sysmon ID `3`) e foi capturado pela rede.
 - **Engenharia de ingestão no SIEM importa tanto quanto a regra:** na Rodada 3 (`T1046`), despejar `event_type: "flow"` no `eve.json` lotou o buffer do agente Wazuh (`Agent event queue is full`, regras `202`/`203`); desabilitar `flow` e `stats` no `eve-log` do Suricata resolveu o problema na raiz (`0` alertas `202`/`203`).
 - **Triagem baseada em evidência e tuning cirúrgico (Fase 4):** a auditoria completa de `33.565` alertas históricos no `SIEM01` revelou não apenas os 6 FPs catalogados (`SilentCleanup`, `__PSScriptPolicyTest_*.ps1`, `MpCmdRun.exe`, `Spotify P2P`, SSH admin `10.10.10.1` e duplicidade da `100510`), mas também **`1.140` alertas `510`** causados pelos binários Rust `uutils-coreutils` do Ubuntu `26.04`, **`528` alertas `92066`** do módulo SCA (`SecEdit.exe`), **`45` alertas `61640`** (`svchost → explorer` COM) e **`29` FPs `UDP`** do `DC01` na própria `100510`. Com `9` intervenções cirúrgicas (`100509`/`100510` + `100580`–`100587`), os alertas de nível >= 6 caíram **`-45,5%`** (`5.484 → 2.987`) com `0` regressões ao vivo.
+- **Operacionalização, SOAR e Observabilidade (Fase 5):** scripts de *Detection-as-Code* (`lab-healthcheck.sh`, `deploy-rules.sh` com rollback automático e `test-rules.sh` fechando `11 PASS / 0 FAIL` no `wazuh-logtest` sem poluir o SIEM), Active Response (`firewall-drop`, `timeout=60`, `rules_id=5763`) com `<white_list>` administrativa validado ao vivo (`100% packet loss` em ~1 s e desbloqueio automático `652` em `60,014 s`), *smoke test* ponta a ponta validando `4` regras heurísticas (`100519`/`100520`/`100570`/`100571`) em `4 s`, e dashboards versionados em [`configs/dashboards/`](configs/dashboards/README.md) no Wazuh Dashboard (`OpenSearch 2.19.6`, com *Reporting*) + Grafana OSS `13.4.0`.
 
 ## Escopo e uso responsável
 

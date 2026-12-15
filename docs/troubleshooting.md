@@ -246,3 +246,36 @@ Este documento reúne os erros e comportamentos inesperados encontrados durante 
   2. `MpCmdRun.exe` (`92217`) no Windows 11 cria subpastas sem separador entre o GUID e `MpCommU` (`C:\Windows\SystemTemp\<GUID>MpCommU\mpam-*.exe`).
   3. O módulo SCA (`92066`) no `DC01` passou `C:\Windows\TEMP/secexport.inf` (barra normal `/`) em `38` de `528` execuções.
 - **Lição:** sempre validar as regex PCRE2 contra os eventos reais armazenados antes de considerar um tuning fechado — foi essa checagem quantitativa que pegou os `38` eventos de `TEMP/secexport` (`490 → 528` = `100%`).
+
+---
+
+## 11. Automação, Active Response e Grafana OSS (Fase 5)
+
+### `grep -c "ERROR:"` em `/var/ossec/logs/ossec.log` retornou falso aviso (`binary file matches`)
+- **Sintoma:** o `lab-healthcheck.sh` acusou `1 linha(s) ERROR` nas últimas 100 linhas do `ossec.log`, mas o `grep` manual retornou `binary file matches` e erros históricos antigos de `2026/12/01`.
+- **Causa:** presença de caractere nulo em registro antigo fez o GNU `grep` classificar o arquivo como binário e contar `1` correspondência mesmo sem erro recente.
+- **Solução:** alterar a checagem no `scripts/lab-healthcheck.sh` para `grep -ac "ERROR:"` (`-a` força tratamento como texto).
+
+### `scp` retornou `Permission denied` ao criar novo arquivo em `/home/socadmin/cyberlab/scripts/`
+- **Sintoma:** ao atualizar `scripts/` do host Windows para o `SIEM01`, arquivos existentes foram sobrescritos, mas a criação de `smoke-test-lab.sh` falhou com `dest open ...: Permission denied`.
+- **Causa:** a pasta `scripts/` no `SIEM01` ficou com permissão/dono restritivo após manipulação anterior como `root`.
+- **Solução:** restaurar posse e permissões no `SIEM01` com `chown -R socadmin:socadmin /home/socadmin/cyberlab` e `chmod -R u+rwX /home/socadmin/cyberlab`, e utilizar caminhos absolutos (`/home/socadmin/...`) no `scp` SFTP moderno do `KALI01` para evitar problemas de expansão de `~/`.
+
+### Smoke test na 1ª execução disparou apenas `2× 100519` (sem acionar `100520`)
+- **Sintoma:** testar as portas `3306`, `5801`, `1433` e `5900` com `nc -z` gerou apenas `2` alertas `100519` (`3306` e `1433`), ficando abaixo do limiar `frequency="3"` da `100520`.
+- **Causa:** a assinatura Suricata ET Open `sid:2002910` (*Potential VNC Scan 5800-5820*) possui *threshold* interno de múltiplos pacotes antes de gerar alerta.
+- **Solução:** trocar a lista no `scripts/smoke-test-lab.sh` para `3306, 1433, 1521, 5432` (MySQL, MSSQL, Oracle e PostgreSQL — disparo no 1º `SYN`), validando `100519`, `100520` (nível `10`), `100571` (nível `10`) e `100570` (nível `8`) em `4 segundos`.
+
+### `grafana-cli plugins install` falhou no Grafana `13.4.0`
+- **Sintoma:** `grafana-cli plugins install grafana-opensearch-datasource` exibiu aviso de descontinuação e falhou com `Grafana-server Init Failed: Could not find config defaults, make sure homepath command line parameter is set`.
+- **Solução:** utilizar o novo subcomando com `--homepath` explícito:
+  ```bash
+  sudo grafana cli --homepath /usr/share/grafana plugins install grafana-opensearch-datasource
+  sudo systemctl restart grafana-server
+  ```
+
+### Particularidades do Grafana `13.4.0` + `grafana-opensearch-datasource v2.34.9` sobre o Wazuh Indexer
+- **Compatibilidade de versão (`7.10.2`):** o Wazuh Indexer (`OpenSearch 2.19.6`) responde `version.number: "7.10.2"` em `GET /` por compatibilidade legada; no datasource OpenSearch do Grafana, utilizar o botão **Get Version and Save** (que configura *OpenSearch compatibility mode*) e conferir Basic Auth + *Skip TLS Verify*.
+- **Painéis `terms` exibindo apenas 1 valor (`Count`):** consultas `terms` sem `date_histogram` retornam dados em formato tabular; nos painéis `piechart` e `bargauge` do Grafana, é necessário definir `reduceOptions.values = true` (com `false`, o Grafana reduz a coluna inteira para a última linha).
+- **`Bar charts require a string or time field` em `rule.level`:** como `rule.level` é `long` no OpenSearch, o painel `barchart` exige a transformação nativa `convertFieldType` convertendo `rule.level` para `string`.
+

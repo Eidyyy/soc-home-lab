@@ -28,7 +28,7 @@ flowchart LR
 | Rede principal | `VMnet2`, tipo **Host-only**, nome lógico `LAB-LAN` |
 | Sub-rede | `10.10.10.0/24` (sem gateway padrão na `VMnet2`) |
 | DHCP do VMware | **Desativado** — quem distribui IPs na rede é o serviço DHCP do `DC01` |
-| Adaptador virtual no host | Ativado (`10.10.10.1`), usado apenas para acessar o dashboard do Wazuh pelo navegador do host (`https://10.10.10.30`) e administração via SSH |
+| Adaptador virtual no host | Ativado (`10.10.10.1`), usado apenas para acessar o Wazuh Dashboard (`https://10.10.10.30`), o Grafana OSS (`http://10.10.10.30:3000`) e administração via SSH |
 | Acesso à internet | Segunda placa temporária em `VMnet8` (NAT), usada apenas para instalar/atualizar pacotes e mantida desconectada/isolada nos cenários |
 | Modo Bridge | Nunca utilizado |
 
@@ -53,7 +53,7 @@ O ambiente roda em um host com **32 GB de RAM** e SSD dedicado para as VMs (cada
 |---|---|---|---|---|
 | `DC01` | Windows Server 2022 Standard Evaluation (Desktop Experience) | 2 GB | 40 GB | AD DS, DNS, DHCP, agente Wazuh `v4.14.10` (`002`), Sysmon, GPOs |
 | `WIN11-CLI01` | Windows 11 Pro | 4 GB | 50 GB | TPM virtual e Secure Boot ativos; agente Wazuh `v4.14.10` (`001`), Sysmon |
-| `SIEM01` | Ubuntu Server 26.04.1 LTS | 6 GB *(pode voltar a 4 GB)* | 48 GB (LVM) | Wazuh `4.14.10` all-in-one; volume LVM expandido de 24 para 48 GB |
+| `SIEM01` | Ubuntu Server 26.04.1 LTS | 6 GB *(pode voltar a 4 GB)* | 48 GB (LVM) | Wazuh `4.14.10` all-in-one (OpenSearch `2.19.6`) + Grafana OSS `13.4.0` (`3000/tcp`); volume LVM expandido de 24 para 48 GB |
 | `WEB01` | Ubuntu Server 26.04.1 LTS (`resolute`) | 2 GB | 20 GB (18 GB LVM) | Nginx `1.28.3`, Suricata `8.0.3` (ET Open, `53.598` regras), agente Wazuh `v4.14.10` (`003`) |
 | `KALI01` | Kali Linux (imagem oficial VMware, SHA256 verificado) | 2 GB | ~30 GB | `nmap 7.99`, `hydra`, `impacket` confirmados |
 
@@ -91,3 +91,6 @@ O ambiente roda em um host com **32 GB de RAM** e SSD dedicado para as VMs (cada
 | 2026-12-01 | Manter a regra `100510` sem `ignore="60"` por enquanto | Preservar o alerta duplicado no `WIN11-CLI01` como caso documentado de tuning para a Fase 4 |
 | 2026-12-01 | Implantar `WEB01` (Ubuntu `26.04.1 LTS` + Nginx `1.28.3` + Suricata `8.0.3` + agente Wazuh `4.14.10`) com `EXTERNAL_NET: "any"` | Adicionar visibilidade de rede em cenário *assumed breach* (`KALI01` na mesma sub-rede `10.10.10.0/24`) |
 | 2026-12-02 | Desabilitar `flow` e `stats` no `eve.json` do Suricata e criar regras heurísticas `100519`/`100520` no Wazuh | Eliminar *queue overflow* do agente (`202`/`203`, causado por `66.323` eventos `flow`) e elevar alertas `ET SCAN` correlacionados para nível `10` com MITRE `T1046` |
+| 2026-12-14 | Aplicar tuning cirúrgico em `tuning_fp_rules.xml` (`100580`–`100587`, `level="0"`) e `100509` (`TCP`) + `ignore="60"` na `100510` | Reduzir em `-45,5%` os alertas nível >= 6 (`5.484 → 2.987`) sobre o histórico real sem desabilitar nenhuma regra pai |
+| 2026-12-15 | Habilitar Active Response (`firewall-drop`, `timeout=60`, `rules_id=5763`, `location=local`) com `<white_list>` para `10.10.10.1`, `.10` e `.30` | Demonstrar contenção automatizada (SOAR básico) reversível em força bruta SSH sem risco de *lockout* administrativo |
+| 2026-12-15 | Implantar Grafana OSS `13.4.0` + `grafana-opensearch-datasource v2.34.9` no próprio `SIEM01` e versionar ambos os dashboards em `configs/dashboards/` | Complementar o Wazuh Dashboard (principal) com painel executivo dark sem exigir nova VM (~100 MB RAM) e adotar *Dashboard-as-Code* |

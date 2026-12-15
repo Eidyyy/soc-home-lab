@@ -1,0 +1,25 @@
+<!--
+  CyberLab — Bloco de referência para Active Response (SOAR básico) no SIEM01
+  Arquivo de destino no SIEM01: /var/ossec/etc/ossec.conf
+
+  1. Dentro de <global>...</global> — proteção contra lockout administrativo:
+     Impede que o Active Response bloqueie o host de administração (10.10.10.1),
+     o próprio SIEM (10.10.10.30) ou o Controlador de Domínio (10.10.10.10).
+-->
+  <white_list>10.10.10.1</white_list>
+  <white_list>10.10.10.10</white_list>
+  <white_list>10.10.10.30</white_list>
+
+<!--
+  2. Dentro de <ossec_config>...</ossec_config> (logo após os blocos <command>):
+     Quando a regra 5763 (sshd: brute force, nível 10, T1110 — com campo srcip nativo)
+     disparar em um agente Linux (ex.: WEB01), executa o binário nativo firewall-drop
+     no próprio host afetado (<location>local</location>) bloqueando o IP atacante por
+     60 segundos (<timeout>60</timeout>) e desbloqueando automaticamente em seguida.
+-->
+  <active-response>
+    <command>firewall-drop</command>
+    <location>local</location>
+    <rules_id>5763</rules_id>
+    <timeout>60</timeout>
+  </active-response>
